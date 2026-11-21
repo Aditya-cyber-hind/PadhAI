@@ -26,22 +26,22 @@ interface Candidate {
   model: string;
   label: string;
   supportsBrowserSearch: boolean;
+  supportsReasoning: boolean;
 }
 
 function buildCandidates(): Candidate[] {
   const list: Candidate[] = [
-    { provider: 'primary', client: groq, model: PADHAI_MODEL, label: 'primary/120b', supportsBrowserSearch: true },
-    { provider: 'primary', client: groq, model: PADHAI_FALLBACK_MODEL, label: 'primary/20b', supportsBrowserSearch: true },
-    { provider: 'primary', client: groq, model: PADHAI_QWEN_MODEL, label: 'primary/qwen3.8', supportsBrowserSearch: false },
+    { provider: 'primary', client: groq, model: PADHAI_MODEL, label: 'primary/120b', supportsBrowserSearch: true, supportsReasoning: true },
+    { provider: 'primary', client: groq, model: PADHAI_FALLBACK_MODEL, label: 'primary/20b', supportsBrowserSearch: true, supportsReasoning: true },
+    { provider: 'primary', client: groq, model: PADHAI_QWEN_MODEL, label: 'primary/qwen3.8', supportsBrowserSearch: false, supportsReasoning: false },
   ];
   if (groqBackup) {
-    list.push({ provider: 'backup', client: groqBackup, model: PADHAI_MODEL, label: 'backup/120b', supportsBrowserSearch: true });
-    list.push({ provider: 'backup', client: groqBackup, model: PADHAI_FALLBACK_MODEL, label: 'backup/20b', supportsBrowserSearch: true });
-    list.push({ provider: 'backup', client: groqBackup, model: PADHAI_QWEN_MODEL, label: 'backup/qwen3.8', supportsBrowserSearch: false });
+    list.push({ provider: 'backup', client: groqBackup, model: PADHAI_MODEL, label: 'backup/120b', supportsBrowserSearch: true, supportsReasoning: true });
+    list.push({ provider: 'backup', client: groqBackup, model: PADHAI_FALLBACK_MODEL, label: 'backup/20b', supportsBrowserSearch: true, supportsReasoning: true });
+    list.push({ provider: 'backup', client: groqBackup, model: PADHAI_QWEN_MODEL, label: 'backup/qwen3.8', supportsBrowserSearch: false, supportsReasoning: false });
   }
-  // Add Gemini as the final fallback
   if (process.env.GEMINI_API_KEY) {
-    list.push({ provider: 'gemini', client: gemini, model: GEMINI_MODEL, label: 'gemini/flash', supportsBrowserSearch: false });
+    list.push({ provider: 'gemini', client: gemini, model: GEMINI_MODEL, label: 'gemini/flash', supportsBrowserSearch: false, supportsReasoning: false });
   }
   return list;
 }
@@ -94,7 +94,9 @@ const PADHAI_IDENTITY = `You are PadhAI — a study assistant that helps student
 
 7. **No hedging, no filler.** Never say "It seems", "It appears", "One could argue", "It's important to note". Say what you mean. If you don't know, say "I don't know that from your sources."
 
-8. **Never invent facts, citations, or numbers.** If unsure, use principle 3.`;
+8. **Never invent facts, citations, or numbers.** If unsure, use principle 3.
+
+9. **Use Emojis Naturally.** Format your answers with 1-2 relevant emojis per paragraph or bullet point (e.g., 🧠 for concepts, ⚠️ for warnings, ✅ for steps). Do not overdo it—never put an emoji at the start of every single sentence.`;
 
 const VISUAL_OUTPUT = `
 
@@ -320,9 +322,9 @@ ${contextBlock || 'No context available yet.'}
     ...(webSearchEnabled && chosen.supportsBrowserSearch
       ? { tools: { browser_search: chosen.client.tools.browserSearch({}) } }
       : {}),
-    providerOptions: {
-      groq: { reasoning_effort: 'low' },
-    },
+    providerOptions: chosen.supportsReasoning 
+      ? { groq: { reasoning_effort: 'low' } } 
+      : undefined,
   });
 
   const response = result.toUIMessageStreamResponse();

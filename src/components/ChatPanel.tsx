@@ -3,7 +3,7 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, UIMessage } from 'ai';
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -43,32 +43,23 @@ function loadFromLocal(notebookId: string): UIMessage[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
 function saveToLocal(notebookId: string, messages: UIMessage[]) {
   if (!notebookId) return;
-  try {
-    localStorage.setItem(CHAT_KEY_PREFIX + notebookId, JSON.stringify(messages));
-  } catch {}
+  try { localStorage.setItem(CHAT_KEY_PREFIX + notebookId, JSON.stringify(messages)); } catch {}
 }
 
 function decodeCitationsHeader(b64: string): Citation[] | null {
   try {
     const binary = atob(b64);
     const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
+    for (let i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
     const json = new TextDecoder('utf-8').decode(bytes);
     const parsed = JSON.parse(json);
     return Array.isArray(parsed) ? parsed : null;
-  } catch (err) {
-    console.error('[chat] failed to decode citations header:', err);
-    return null;
-  }
+  } catch { return null; }
 }
 
 function classifyError(err: unknown): { code: string | null; message: string } {
@@ -80,11 +71,9 @@ function classifyError(err: unknown): { code: string | null; message: string } {
   return { code, message };
 }
 
-// ─── Tiny inline icons ───────────────────────────────────────
 function CopyIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-         strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </svg>
@@ -93,8 +82,7 @@ function CopyIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
 
 function CheckIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-         strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <polyline points="20 6 9 17 4 12" />
     </svg>
   );
@@ -102,8 +90,7 @@ function CheckIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
 
 function RefreshIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-         strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <polyline points="23 4 23 10 17 10" />
       <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
     </svg>
@@ -125,7 +112,6 @@ function MessageAvatar({ role }: { role: 'user' | 'assistant' }) {
   );
 }
 
-// ─── Markdown rendering with chart support ──────────────────
 function extractChartPayload(children: any): string | null {
   if (children == null) return null;
   const child = Array.isArray(children) ? children[0] : children;
@@ -140,6 +126,61 @@ function extractChartPayload(children: any): string | null {
   return null;
 }
 
+function ThoughtBlock({ text, isStreaming }: { text: string; isStreaming: boolean }) {
+  const [isOpen, setIsOpen] = useState(isStreaming);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [text, isOpen]);
+
+  useEffect(() => {
+    if (!isStreaming) setIsOpen(false);
+  }, [isStreaming]);
+
+  if (!text && !isStreaming) return null;
+
+  return (
+    <div className="mb-3 max-w-[90%]">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-medium transition-colors border border-stone-200 shadow-sm"
+      >
+        <span>🧠 Thoughts</span>
+        {isStreaming && (
+          <span className="w-3 h-3 border-2 border-stone-400 border-t-transparent rounded-full animate-spin" />
+        )}
+        <svg
+          width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+          className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div
+              ref={scrollRef}
+              className="mt-2 p-3 bg-stone-50 border-l-2 border-stone-300 rounded-r-lg text-xs text-stone-500 font-mono leading-relaxed whitespace-pre-wrap max-h-48 overflow-y-auto"
+            >
+              {text || 'Thinking...'}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export default function ChatPanel({
   sources,
   notebookId,
@@ -148,7 +189,6 @@ export default function ChatPanel({
   onPendingMessageConsumed,
 }: Props) {
   const { showCitation } = useCitation();
-
   const [input, setInput] = useState('');
   const [useWebSearch, setUseWebSearch] = useState(false);
   const [statusMessage, setStatusMessage] = useState('Thinking...');
@@ -163,7 +203,6 @@ export default function ChatPanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Smart paste state
   const [isEditingInput, setIsEditingInput] = useState(false);
 
   useEffect(() => {
@@ -175,7 +214,6 @@ export default function ChatPanel({
       inputRef.current?.setSelectionRange(len, len);
     }, 50);
     onPendingMessageConsumed?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingMessage]);
 
   const pushToast = (type: ToastMessage['type'], message: string) => {
@@ -190,21 +228,13 @@ export default function ChatPanel({
   const { messages, sendMessage, status, setMessages } = useChat({
     transport: new DefaultChatTransport({
       api: '/api/chat',
-      body: {
-        sources,
-        notebookId,
-        sourceNames,
-        useWebSearch,
-        candidateIndex: pendingCandidateIndex,
-      },
+      body: { sources, notebookId, sourceNames, useWebSearch, candidateIndex: pendingCandidateIndex },
       fetch: async (url, options) => {
         const res = await fetch(url as string, options as RequestInit);
         const citationsHeader = res.headers.get('X-Citations');
         if (citationsHeader) {
           const parsed = decodeCitationsHeader(citationsHeader);
-          if (parsed && parsed.length > 0) {
-            setCitations(parsed);
-          }
+          if (parsed && parsed.length > 0) setCitations(parsed);
         }
         return res;
       },
@@ -213,17 +243,12 @@ export default function ChatPanel({
     onError: (err) => {
       console.error('[chat] error:', err);
       const { code, message } = classifyError(err);
-
       if (code === 'DAILY_LIMIT_REACHED' || code === 'ORG_LIMIT_REACHED') {
-        setDailyLimitHit(true);
-        pushToast('error', message || 'Daily token limit reached.');
-        return;
+        setDailyLimitHit(true); pushToast('error', message || 'Daily token limit reached.'); return;
       }
       if (code === 'ALL_MODELS_EXHAUSTED') {
-        pushToast('error', message || 'All models are busy. Try again soon.');
-        return;
+        pushToast('error', message || 'All models are busy. Try again soon.'); return;
       }
-
       if (pendingCandidateIndex < MAX_CANDIDATE_RETRIES) {
         const nextIndex = pendingCandidateIndex + 1;
         setMessages((prev) => {
@@ -239,12 +264,9 @@ export default function ChatPanel({
         });
         setPendingCandidateIndex(nextIndex);
         setStatusMessage('Switching to fallback model...');
-        setTimeout(() => {
-          if (lastUserText) sendMessage({ text: lastUserText });
-        }, 100);
+        setTimeout(() => { if (lastUserText) sendMessage({ text: lastUserText }); }, 100);
         return;
       }
-
       pushToast('error', 'All models are busy. Try again in a few minutes.');
       setDailyLimitHit(false);
     },
@@ -264,25 +286,18 @@ export default function ChatPanel({
         if (cancelled) return;
         if (Array.isArray(data.messages) && data.messages.length > 0) {
           const restored: UIMessage[] = data.messages.map((m: any) => ({
-            id: m.id,
-            role: m.role,
-            parts: [{ type: 'text', text: m.content }],
+            id: m.id, role: m.role, parts: [{ type: 'text', text: m.content }],
           }));
           setMessages(restored);
           lastSavedCount.current = restored.length;
         }
       } catch {}
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [notebookId, setMessages]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({
-      top: scrollRef.current.scrollHeight,
-      behavior: 'smooth',
-    });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   useEffect(() => {
@@ -294,15 +309,11 @@ export default function ChatPanel({
     if (newMessages.length === 0) return;
     (async () => {
       for (const m of newMessages) {
-        const text = m.parts
-          ?.filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-          .map((p) => p.text)
-          .join('') ?? '';
+        const text = m.parts?.filter((p): p is { type: 'text'; text: string } => p.type === 'text').map((p) => p.text).join('') ?? '';
         if (!text) continue;
         try {
           await fetch('/api/chat/history', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ notebookId, role: m.role, content: text }),
           });
         } catch {}
@@ -314,59 +325,36 @@ export default function ChatPanel({
   useEffect(() => {
     if (status === 'ready' && messages.length > 0) {
       const last = messages[messages.length - 1];
-      const hasText = last.parts?.some((p: any) => p.type === 'text' && p.text?.trim());
-      if (hasText) {
-        setPendingCandidateIndex(0);
-        setRetryingMessageId(null);
-      }
+      const hasText = last.parts?.some((p: any) => (p.type === 'text' || p.type === 'reasoning') && p.text?.trim());
+      if (hasText) { setPendingCandidateIndex(0); setRetryingMessageId(null); }
     }
   }, [status, messages]);
 
   const isLoading = status === 'streaming' || status === 'submitted';
 
   useEffect(() => {
-    if (!isLoading) {
-      setStatusMessage('Thinking...');
-      return;
-    }
-    const stages = useWebSearch
-      ? ['Searching the web...', 'Reading results...', 'Still working...']
-      : ['Thinking...', 'Reading your sources...', 'Composing...'];
-    let i = 0;
-    setStatusMessage(stages[0]);
-    const interval = setInterval(() => {
-      i = (i + 1) % stages.length;
-      setStatusMessage(stages[i]);
-    }, useWebSearch ? 3000 : 700);
+    if (!isLoading) { setStatusMessage('Thinking...'); return; }
+    const stages = useWebSearch ? ['Searching the web...', 'Reading results...', 'Still working...'] : ['Thinking...', 'Reading your sources...', 'Composing...'];
+    let i = 0; setStatusMessage(stages[0]);
+    const interval = setInterval(() => { i = (i + 1) % stages.length; setStatusMessage(stages[i]); }, useWebSearch ? 3000 : 700);
     return () => clearInterval(interval);
   }, [isLoading, useWebSearch]);
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = e.clipboardData.getData('text');
-    if (pasted.length > 1000) {
-      setTimeout(() => setIsEditingInput(false), 10);
-    }
+    if (pasted.length > 1000) { setTimeout(() => setIsEditingInput(false), 10); }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || dailyLimitHit) return;
     if (pendingCandidateIndex !== 0) setPendingCandidateIndex(0);
-    setRetryingMessageId(null);
-    setLastUserText(input);
-    setCitations([]);
-    sendMessage({ text: input });
-    setInput('');
-    setIsEditingInput(false);
+    setRetryingMessageId(null); setLastUserText(input); setCitations([]);
+    sendMessage({ text: input }); setInput(''); setIsEditingInput(false);
   };
 
   const onConfirmClear = async () => {
-    setConfirmClear(false);
-    setMessages([]);
-    lastSavedCount.current = 0;
-    setRetryingMessageId(null);
-    setCitations([]);
-    setDailyLimitHit(false);
+    setConfirmClear(false); setMessages([]); lastSavedCount.current = 0; setRetryingMessageId(null); setCitations([]); setDailyLimitHit(false);
     try {
       localStorage.removeItem(CHAT_KEY_PREFIX + notebookId);
       await fetch(`/api/chat/history?notebookId=${notebookId}`, { method: 'DELETE' });
@@ -376,18 +364,12 @@ export default function ChatPanel({
 
   const renderMessageText = (m: UIMessage) => {
     if (!m.parts) return '';
-    let text = m.parts
-      .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-      .map((p) => p.text)
-      .join('');
+    let text = m.parts.filter((p): p is { type: 'text'; text: string } => p.type === 'text').map((p) => p.text).join('');
     text = sanitizeCitations(text);
     text = text.replace(/\u202F/g, ' ');
     text = text.replace(/\\\(\s*([\s\S]*?)\s*\\\)/g, '$$$1$$');
     text = text.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, '$$$$$1$$$$');
-    text = text.replace(
-      /^\[\s*([^\]\n]+(?:\\[a-zA-Z]+|\^|_)[^\]\n]*)\s*\]$/gm,
-      '$$$$$1$$$$'
-    );
+    text = text.replace(/^\[\s*([^\]\n]+(?:\\[a-zA-Z]+|\^|_)[^\]\n]*)\s*\]$/gm, '$$$$$1$$$$');
     return text;
   };
 
@@ -396,9 +378,7 @@ export default function ChatPanel({
     const validIds = new Set(citations.map((c) => c.id));
     return text.replace(/\[(\d+)\]/g, (match, numStr) => {
       const id = parseInt(numStr, 10);
-      if (validIds.has(id)) {
-        return `<cite-ref data-id="${id}">${id}</cite-ref>`;
-      }
+      if (validIds.has(id)) { return `<cite-ref data-id="${id}">${id}</cite-ref>`; }
       return match;
     });
   };
@@ -427,8 +407,7 @@ export default function ChatPanel({
   const handleRetryLast = () => {
     if (!lastUserText || isLoading) return;
     if (pendingCandidateIndex !== 0) setPendingCandidateIndex(0);
-    setRetryingMessageId(null);
-    setCitations([]);
+    setRetryingMessageId(null); setCitations([]);
     sendMessage({ text: lastUserText });
   };
 
@@ -464,17 +443,9 @@ export default function ChatPanel({
               suggestions={
                 sourceNames.length > 0
                   ? suggestions.map((s) => ({
-                      label: `${s.emoji}  ${s.label}`,
-                      hint: s.hint,
-                      onClick: () => applySuggestion(s.label),
+                      label: `${s.emoji}  ${s.label}`, hint: s.hint, onClick: () => applySuggestion(s.label),
                     }))
-                  : [
-                      {
-                        label: '📚 Add a source first',
-                        hint: 'Upload a PDF or paste text in the Sources panel',
-                        onClick: () => {},
-                      },
-                    ]
+                  : [{ label: '📚 Add a source first', hint: 'Upload a PDF or paste text in the Sources panel', onClick: () => {} }]
               }
             />
           )}
@@ -483,12 +454,14 @@ export default function ChatPanel({
             const text = renderMessageText(m);
             const isUser = m.role === 'user';
             const isLastMessage = idx === dedupedMessages.length - 1;
-            const isEmptyAssistant =
-              m.role === 'assistant' && !text.trim() && isLastMessage && !isLoading;
+            const isEmptyAssistant = m.role === 'assistant' && !text.trim() && isLastMessage && !isLoading;
             const isCopied = copiedId === m.id;
+            const withCitations = m.role === 'assistant' ? injectCitationMarkers(text) : text;
 
-            const withCitations =
-              m.role === 'assistant' ? injectCitationMarkers(text) : text;
+            const reasoningText = m.parts
+              ?.filter((p: any) => p.type === 'reasoning')
+              .map((p: any) => p.text)
+              .join('') || '';
 
             return (
               <motion.div
@@ -507,6 +480,10 @@ export default function ChatPanel({
                     </div>
                   ) : (
                     <div className="space-y-2">
+                      {(reasoningText || (isLoading && isLastMessage)) && (
+                         <ThoughtBlock text={reasoningText} isStreaming={isLoading && isLastMessage && !text} />
+                      )}
+
                       {isEmptyAssistant ? (
                         <div className="px-3 py-2 rounded-xl bg-white border border-stone-200 text-sm text-stone-400 italic">
                           No response received. Try asking again.
@@ -523,68 +500,41 @@ export default function ChatPanel({
                                 const citation = citationMap.get(id);
                                 if (!citation) return <span>[{id}]</span>;
                                 return (
-                                  <CitationPill
-                                    id={id}
-                                    sourceName={citation.sourceName}
-                                    content={citation.content}
-                                    onOpen={() =>
-                                      showCitation({
-                                        id,
-                                        sourceName: citation.sourceName,
-                                        content: citation.content,
-                                      })
-                                    }
-                                  />
+                                  <CitationPill id={id} sourceName={citation.sourceName} content={citation.content} onOpen={() => showCitation({ id, sourceName: citation.sourceName, content: citation.content })} />
                                 );
                               },
                               pre({ children }: any) {
                                 const chartRaw = extractChartPayload(children);
                                 if (chartRaw !== null) {
                                   const payload = parseChartPayload(chartRaw);
-                                  if (payload) {
-                                    return <ChatChart payload={payload} />;
-                                  }
+                                  if (payload) return <ChatChart payload={payload} />;
                                   return (
                                     <pre className="not-prose my-3 p-3 rounded-lg bg-stone-100 border border-red-200 text-xs overflow-x-auto">
                                       <code className="text-stone-700">{chartRaw}</code>
-                                      <div className="mt-2 text-[10px] text-red-600 font-medium">
-                                        ⚠ Chart data could not be rendered
-                                      </div>
+                                      <div className="mt-2 text-[10px] text-red-600 font-medium">⚠ Chart data could not be rendered</div>
                                     </pre>
                                   );
                                 }
-                                return (
-                                  <pre className="not-prose my-3 p-3 rounded-lg bg-stone-900 text-stone-100 text-xs overflow-x-auto">
-                                    {children}
-                                  </pre>
-                                );
+                                return <pre className="not-prose my-3 p-3 rounded-lg bg-stone-900 text-stone-100 text-xs overflow-x-auto">{children}</pre>;
                               },
-                              code({ className, children }: any) {
-                                return <code className={className}>{children}</code>;
-                              },
+                              code({ className, children }: any) { return <code className={className}>{children}</code>; },
                             }}
                           >
                             {withCitations}
                           </ReactMarkdown>
                         </div>
                       ) : (
-                        <p className="text-sm text-stone-400 italic">Composing...</p>
+                        !reasoningText && <p className="text-sm text-stone-400 italic">Composing...</p>
                       )}
 
                       {!isEmptyAssistant && text.trim() && !isLoading && (
                         <div className="flex items-center gap-1 opacity-0 hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => handleCopyMessage(m.id, text)}
-                            className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-accent-600 transition-colors px-1.5 py-0.5 rounded hover:bg-stone-50"
-                          >
+                          <button onClick={() => handleCopyMessage(m.id, text)} className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-accent-600 transition-colors px-1.5 py-0.5 rounded hover:bg-stone-50">
                             {isCopied ? <CheckIcon /> : <CopyIcon />}
                             <span>{isCopied ? 'Copied' : 'Copy'}</span>
                           </button>
                           {isLastMessage && (
-                            <button
-                              onClick={handleRetryLast}
-                              className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-accent-600 transition-colors px-1.5 py-0.5 rounded hover:bg-stone-50"
-                            >
+                            <button onClick={handleRetryLast} className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-accent-600 transition-colors px-1.5 py-0.5 rounded hover:bg-stone-50">
                               <RefreshIcon />
                               <span>Retry</span>
                             </button>
@@ -614,12 +564,6 @@ export default function ChatPanel({
             </div>
           )}
 
-          {isLoading && !showSkeleton && dedupedMessages.length > 0 && (
-            <div className="pl-10 text-xs text-stone-400 italic animate-pulse">
-              {statusMessage}
-            </div>
-          )}
-
           {dailyLimitHit && (
             <div className="p-2.5 sm:p-4 rounded-xl bg-red-50 border border-red-200 max-w-full sm:max-w-4xl">
               <p className="text-xs font-semibold text-red-600 mb-1">Daily limit reached</p>
@@ -628,28 +572,16 @@ export default function ChatPanel({
           )}
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="border-t border-stone-200 px-2 py-1.5 sm:px-4 sm:py-3 bg-white flex-shrink-0 w-full"
-        >
+        <form onSubmit={handleSubmit} className="border-t border-stone-200 px-2 py-1.5 sm:px-4 sm:py-3 bg-white flex-shrink-0 w-full">
           {useWebSearch && (
-            <div className="max-w-4xl mx-auto mb-1 px-2 py-0.5 bg-accent-50 border border-accent-200 rounded text-[10px] text-accent-800">
-              ⚠️ Web Search on
-            </div>
+            <div className="max-w-4xl mx-auto mb-1 px-2 py-0.5 bg-accent-50 border border-accent-200 rounded text-[10px] text-accent-800">⚠️ Web Search on</div>
           )}
 
-          {/* Smart Paste Document Card */}
           {input.length > 1000 && !isEditingInput && (
             <div className="max-w-4xl mx-auto mb-2 border border-stone-200 rounded-xl bg-stone-50 overflow-hidden shadow-sm">
               <div className="flex items-center justify-between px-3 py-1.5 border-b border-stone-200 bg-white">
                 <span className="text-xs font-semibold text-stone-600">📄 Attached Document</span>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingInput(true)}
-                  className="text-[11px] text-accent-600 hover:text-accent-700 font-medium"
-                >
-                  Edit
-                </button>
+                <button type="button" onClick={() => setIsEditingInput(true)} className="text-[11px] text-accent-600 hover:text-accent-700 font-medium">Edit</button>
               </div>
               <div className="p-3 max-h-32 overflow-y-auto text-[13px] text-stone-600 leading-relaxed whitespace-pre-wrap font-serif opacity-70">
                 {input.slice(0, 1000)}...
@@ -658,24 +590,10 @@ export default function ChatPanel({
           )}
 
           <div className="flex items-end gap-1.5 max-w-4xl mx-auto">
-            <button
-              type="button"
-              onClick={() => setUseWebSearch((v) => !v)}
-              disabled={isLoading}
-              className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg border text-base transition ${
-                useWebSearch
-                  ? 'bg-accent-50 border-accent-300'
-                  : 'bg-white border-stone-300 hover:border-accent-300'
-              } disabled:opacity-50 mb-0.5`}
-              title={useWebSearch ? 'Web Search: On' : 'Web Search: Off'}
-            >
-              🌐
-            </button>
+            <button type="button" onClick={() => setUseWebSearch((v) => !v)} disabled={isLoading} className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg border text-base transition ${useWebSearch ? 'bg-accent-50 border-accent-300' : 'bg-white border-stone-300 hover:border-accent-300'} disabled:opacity-50 mb-0.5`} title={useWebSearch ? 'Web Search: On' : 'Web Search: Off'}>🌐</button>
 
             {input.length > 1000 && !isEditingInput ? (
-              <div className="flex-1 min-w-0 px-3 py-2.5 border border-stone-200 rounded-lg bg-stone-50 text-sm text-stone-400 italic mb-0.5">
-                Press "Ask" to send the attached document...
-              </div>
+              <div className="flex-1 min-w-0 px-3 py-2.5 border border-stone-200 rounded-lg bg-stone-50 text-sm text-stone-400 italic mb-0.5">Press "Ask" to send the attached document...</div>
             ) : (
               <textarea
                 ref={inputRef}
@@ -685,50 +603,22 @@ export default function ChatPanel({
                 placeholder={dailyLimitHit ? 'Limit reached' : 'Ask...'}
                 onChange={(e) => setInput(e.target.value)}
                 onPaste={handlePaste}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSubmit(e);
-                  }
-                }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(e); } }}
                 disabled={isLoading || dailyLimitHit}
                 rows={1}
               />
             )}
 
-            <motion.button
-              whileTap={{ scale: 0.95 }}
-              type="submit"
-              disabled={isLoading || !input.trim() || dailyLimitHit}
-              className="flex-shrink-0 px-3 py-2 sm:px-5 sm:py-2.5 bg-accent-500 text-white rounded-lg hover:bg-accent-600 disabled:bg-stone-100 disabled:text-stone-400 disabled:cursor-not-allowed transition font-medium text-sm mb-0.5"
-            >
-              Ask
-            </motion.button>
+            <motion.button whileTap={{ scale: 0.95 }} type="submit" disabled={isLoading || !input.trim() || dailyLimitHit} className="flex-shrink-0 px-3 py-2 sm:px-5 sm:py-2.5 bg-accent-500 text-white rounded-lg hover:bg-accent-600 disabled:bg-stone-100 disabled:text-stone-400 disabled:cursor-not-allowed transition font-medium text-sm mb-0.5">Ask</motion.button>
 
             {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setConfirmClear(true)}
-                disabled={isLoading}
-                className="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-600 hover:bg-stone-100 disabled:opacity-40 transition text-base mb-0.5"
-                title="Clear chat"
-              >
-                🗑️
-              </button>
+              <button type="button" onClick={() => setConfirmClear(true)} disabled={isLoading} className="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-600 hover:bg-stone-100 disabled:opacity-40 transition text-base mb-0.5" title="Clear chat">🗑️</button>
             )}
           </div>
         </form>
       </div>
 
-      <ConfirmModal
-        open={confirmClear}
-        title="Clear this conversation?"
-        description="This will permanently delete all messages in this notebook's chat. This cannot be undone."
-        confirmLabel="Clear"
-        variant="danger"
-        onConfirm={onConfirmClear}
-        onCancel={() => setConfirmClear(false)}
-      />
+      <ConfirmModal open={confirmClear} title="Clear this conversation?" description="This will permanently delete all messages in this notebook's chat. This cannot be undone." confirmLabel="Clear" variant="danger" onConfirm={onConfirmClear} onCancel={() => setConfirmClear(false)} />
     </>
   );
 }
