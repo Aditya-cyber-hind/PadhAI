@@ -24,6 +24,7 @@
     "@travisvn/edge-tts": "^1.0.2",
     "@upstash/vector": "^1.2.3",
     "@vercel/blob": "^2.8.0",
+    "@webcontainer/api": "^1.6.4",
     "ai": "^7.0.105",
     "apify-client": "^2.25.0",
     "canvas-confetti": "^1.9.4",

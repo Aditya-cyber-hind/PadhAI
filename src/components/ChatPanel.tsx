@@ -18,6 +18,7 @@ import EmptyState from './EmptyState';
 import PanelSkeleton from './PanelSkeleton';
 import ChatChart from './ChatChart';
 import { parseChartPayload } from '@/lib/chat/chart-schema';
+import CodeRunner from './CodeRunner';
 
 interface Props {
   sources: string;
@@ -503,7 +504,9 @@ export default function ChatPanel({
                                   <CitationPill id={id} sourceName={citation.sourceName} content={citation.content} onOpen={() => showCitation({ id, sourceName: citation.sourceName, content: citation.content })} />
                                 );
                               },
+
                               pre({ children }: any) {
+                                // 1. Check for Charts
                                 const chartRaw = extractChartPayload(children);
                                 if (chartRaw !== null) {
                                   const payload = parseChartPayload(chartRaw);
@@ -515,6 +518,21 @@ export default function ChatPanel({
                                     </pre>
                                   );
                                 }
+
+                                // 2. Check for Runnable JS Code
+                                const child = Array.isArray(children) ? children[0] : children;
+                                const className = child?.props?.className || '';
+                                const isRunnable = 
+                                  className.includes('language-javascript') || 
+                                  className.includes('language-js') || 
+                                  className.includes('language-node');
+
+                                if (isRunnable) {
+                                  const codeString = child?.props?.children?.[0] || '';
+                                  return <CodeRunner initialCode={String(codeString).trim()} />;
+                                }
+
+                                // 3. Default Code Block
                                 return <pre className="not-prose my-3 p-3 rounded-lg bg-stone-900 text-stone-100 text-xs overflow-x-auto">{children}</pre>;
                               },
                               code({ className, children }: any) { return <code className={className}>{children}</code>; },
@@ -546,7 +564,7 @@ export default function ChatPanel({
                 </div>
               </motion.div>
             );
-          })}
+          })}                              
 
           {showSkeleton && (
             <div className="flex gap-2.5">
