@@ -15,27 +15,39 @@ import { DEFAULT_THEME, THEMES, type ThemeId } from '@/lib/slideshow/themes';
 export const maxDuration = 60;
 
 const SlideSchema = z.object({
-  type: z.enum(['section', 'bullets', 'statement', 'takeaway']),
+  type: z.enum(['section', 'bullets', 'statement', 'takeaway', 'hero_metric', 'cards', 'split_visual', 'table']),
   layout: z.enum([
-  'list', 'two-column', 'icon-grid', 'flow',
-  'number-hero', 'split', 'badge',
-  'hero', 'left', 'underlined',
-  'numbered', 'checklist', 'icons',
-]).describe('Pick the layout that fits the content. See the layout menu in the prompt.'),
+    'list', 'two-column', 'icon-grid', 'flow',
+    'number-hero', 'split', 'badge',
+    'hero', 'left', 'underlined',
+    'numbered', 'checklist', 'icons',
+    'metric', 'card-grid', 'visual-split', 'data-table',
+  ]).describe('Pick the layout that fits the content.'),
   heading: z.string().describe('Short heading — 2-6 words'),
   bullets: z.array(z.string()).min(0).max(6).describe('For "bullets" type: 2-6 points. Empty array for other types.'),
   statement: z.string().describe('For "statement" type: one sentence. Empty string for other types.'),
-  sectionNumber: z.string().describe('For "section" type: a number or short word like "01", "02". Empty string for other types.'),
+  sectionNumber: z.string().describe('For "section" type: a number or short word like "01". Empty string for other types.'),
   sectionLabel: z.string().describe('For "section" type: the section name. Empty string for other types.'),
   takeaways: z.array(z.string()).min(0).max(4).describe('For "takeaway" type: 2-4 short lines. Empty array for other types.'),
   math: z.string().describe('Optional $...$ formula. Use empty string "" if none.'),
   notes: z.string().describe('1-2 sentences of speaker notes.'),
+  metric: z.string().optional().describe('For "hero_metric": big number or short phrase'),
+  metricLabel: z.string().optional().describe('For "hero_metric": short label under metric'),
+  cards: z.array(z.object({
+    icon: z.string(),
+    title: z.string(),
+    subtitle: z.string(),
+    text: z.string(),
+  })).optional().describe('For "cards": array of 2-4 objects'),
+  steps: z.array(z.string()).optional().describe('For "split_visual": 2-4 steps for the right side'),
+  tableHeaders: z.array(z.string()).length(2).optional().describe('For "table": 2 column headers'),
+  tableRows: z.array(z.array(z.string()).length(2)).optional().describe('For "table": rows'),
 });
 
 const SlideshowSchema = z.object({
   title: z.string().describe('Deck title — 3-8 words'),
   subtitle: z.string().describe('One-line subtitle'),
-  slides: z.array(SlideSchema).min(4).max(25),
+  slides: z.array(SlideSchema).min(4).max(20),
 });
 
 const COUNT_MAP: Record<string, number> = {
@@ -97,7 +109,6 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'notebookId required' }, { status: 400 });
     }
 
-    // Validate theme
     const safeTheme: ThemeId = (THEMES.some((t) => t.id === theme)
       ? theme
       : DEFAULT_THEME) as ThemeId;
@@ -149,64 +160,118 @@ export async function POST(req: NextRequest) {
       providerOptions: {
         groq: { reasoning_effort: 'low' },
       },
-      prompt: `You are designing a presentation deck with approximately ${numSlides} content slides from the source material below.
+      prompt: `You are designing an infographic-style presentation deck with ${numSlides} slides from the source below.
 
-For each slide you MUST pick:
-  · a "type"   — what kind of slide it is
-  · a "layout" — how the content is arranged inside the slide
+**CRITICAL REQUIREMENT:** You MUST use **at least 3 DIFFERENT slide types** in the deck. Using only old types (bullets, section, statement, takeaway) is NOT acceptable. You MUST include:
 
-TYPE = "section":
-  Use 1-2 times to break the deck into parts.
-  Layout options:
-    · "number-hero" — giant number + label (default)
-    · "split"       — number on left, label on right
-    · "badge"       — centered pill badge + headline
-  Set sectionNumber to "01", "02", etc. Set sectionLabel to the section name.
-  Leave bullets, statement, takeaways as EMPTY.
-  Do NOT use as the first or last slide.
+- At least 1 slide of type "hero_metric" (if any number or short phrase appears in the source)
+- At least 1 slide of type "cards" (if there are 2-4 related concepts)
+- At least 1 slide of type "table" OR "split_visual"
 
-TYPE = "bullets": The workhorse. Use for most content slides.
-  Layout options (CHOOSE BASED ON CONTENT):
-    · "list"        — 2-4 longer items (each 8-20 words). Use when ideas are detailed.
-    · "two-column"  — 4-6 items (each 6-15 words). Use for parallel concepts.
-    · "icon-grid"   — 3-6 SHORT items (each UNDER 8 words). Use for punchy takeaways or quick facts.
-    · "flow"        — 3-4 SEQUENTIAL steps (each 6-12 words). Use only when content has a clear order (first/then/finally, steps, stages).
-  Set bullets to 2-6 items. Leave statement, sectionNumber, sectionLabel, takeaways as EMPTY.
+**EXACT SHAPES FOR NEW TYPES (use these, verbatim structure):**
 
-TYPE = "statement": One big idea.
-  Layout options:
-    · "hero"       — centered, full-screen feel (default)
-    · "left"       — left-aligned with accent border
-    · "underlined" — centered with an underline accent (BEST for statements UNDER 14 words)
-  Use 0-2 times. Set statement to ONE complete sentence. Leave others EMPTY.
+TYPE "hero_metric" — for statistics, dates, big concepts:
+{
+  "type": "hero_metric",
+  "layout": "metric",
+  "heading": "The Voter Base",
+  "metric": "968 Million",
+  "metricLabel": "Eligible Voters (2024)",
+  "bullets": ["Largest democratic exercise in global history."],
+  "statement": "",
+  "sectionNumber": "",
+  "sectionLabel": "",
+  "takeaways": [],
+  "math": "",
+  "notes": "One sentence of speaker notes."
+}
 
-TYPE = "takeaway": The closing summary. Use EXACTLY ONCE as the second-to-last slide.
-  Layout options:
-    · "numbered"  — numbered circles (default)
-    · "checklist" — checkmark boxes
-    · "icons"     — emoji + text cards (BEST for 2-4 SHORT items under 10 words each)
-  Set takeaways to 2-4 short lines. Leave others EMPTY.
+TYPE "cards" — for 2-4 related concepts in a grid:
+{
+  "type": "cards",
+  "layout": "card-grid",
+  "heading": "Four Factors of Production",
+  "cards": [
+    { "icon": "🌾", "title": "Land", "subtitle": "Reward: Rent", "text": "Free gifts of nature including fields and forests." },
+    { "icon": "💪", "title": "Labor", "subtitle": "Reward: Wages", "text": "Physical and mental effort by humans." },
+    { "icon": "🏭", "title": "Capital", "subtitle": "Reward: Interest", "text": "Man-made assets like machinery and tools." },
+    { "icon": "💡", "title": "Entrepreneurship", "subtitle": "Reward: Profit", "text": "Innovators who organize other factors." }
+  ],
+  "bullets": [],
+  "statement": "",
+  "sectionNumber": "",
+  "sectionLabel": "",
+  "takeaways": [],
+  "math": "",
+  "notes": "One sentence of speaker notes."
+}
 
-For ALL slides:
-- heading is required (2-6 words)
-- notes: 1-2 sentences of speaker notes
-- math: optional $...$ formula, empty string if none
+TYPE "table" — for 2-column comparisons:
+{
+  "type": "table",
+  "layout": "data-table",
+  "heading": "Lok Sabha vs Rajya Sabha",
+  "tableHeaders": ["Lok Sabha", "Rajya Sabha"],
+  "tableRows": [
+    ["543 elected members", "245 members"],
+    ["5-year term", "Permanent body"],
+    ["Speaker presides", "Vice President presides"]
+  ],
+  "bullets": [],
+  "statement": "",
+  "sectionNumber": "",
+  "sectionLabel": "",
+  "takeaways": [],
+  "math": "",
+  "notes": "One sentence of speaker notes."
+}
 
-Slide order:
-1. A "bullets" or "statement" slide opening the topic
-2. Content slides (mostly "bullets", occasionally "section" or "statement")
-3. One "takeaway" slide near the end
-4. Final content slide
+TYPE "split_visual" — text on left, steps on right:
+{
+  "type": "split_visual",
+  "layout": "visual-split",
+  "heading": "How a Bill Becomes Law",
+  "bullets": ["A bill must pass through both houses of Parliament before becoming law."],
+  "steps": ["Introduction in Lok Sabha", "Committee review", "Both houses vote", "President's assent"],
+  "statement": "",
+  "sectionNumber": "",
+  "sectionLabel": "",
+  "takeaways": [],
+  "math": "",
+  "notes": "One sentence of speaker notes."
+}
 
-Rules:
-- ONLY use facts from the source material
-- Keep bullets concise — they'll be projected on a screen
-- Do not invent statistics
-- CHOOSE THE LAYOUT CAREFULLY. If bullets are all short (<8 words) and you have 4+, use "icon-grid". If they describe a sequence, use "flow". If they're detailed explanations, use "list".
+**OLD TYPES (you may still use 1-3 of these for variety):**
 
---- SOURCE ---
+- "section": break deck into parts (layout: number-hero | split | badge)
+- "bullets": text points (layout: list | two-column | icon-grid | flow)
+- "statement": one big idea (layout: hero | left | underlined)
+- "takeaway": closing summary, use ONCE as 2nd-to-last slide (layout: numbered | checklist | icons)
+
+**A 10-slide deck MUST look like this:**
+1. "statement" (opening)
+2. "section" (introduce section 1)
+3. "bullets" (explain)
+4. "hero_metric" (big number from the source)
+5. "section" (introduce section 2)
+6. "cards" (2-4 concepts in a grid)
+7. "table" (2-column comparison)
+8. "split_visual" (process/flow)
+9. "takeaway" (closing)
+10. "bullets" (next steps)
+
+**RULES:**
+- Every slide has "heading" (2-6 words) and "notes" (1-2 sentences).
+- For fields not used in a type, use "" for strings and [] for arrays. DO NOT omit them.
+- ONLY use facts from the source.
+- The "metric" field must contain ONLY a number or short phrase (e.g. "968 Million", "1966", "Article 326"). NOT a sentence.
+- "cards" array must have 2-4 objects. Each object must have all 4 keys: icon, title, subtitle, text.
+- "tableRows" must have 2-5 rows. Each row must have exactly 2 cells.
+- "steps" array must have 2-4 items.
+
+**SOURCE:**
 ${safeSources}
---- END SOURCE ---`,
+**END SOURCE**`,
     });
 
     try {
