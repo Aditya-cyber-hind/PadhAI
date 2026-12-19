@@ -15,7 +15,23 @@ import {
   type SlideData,
 } from '@/lib/slideshow/layouts';
 
-interface Slide extends SlideData {}
+interface Slide extends Omit<SlideData, 'type'> {
+  type:
+    | 'section'
+    | 'bullets'
+    | 'statement'
+    | 'takeaway'
+    | 'hero_metric'
+    | 'cards'
+    | 'split_visual'
+    | 'table';
+  metric?: string;
+  metricLabel?: string;
+  cards?: Array<{ icon: string; title: string; subtitle: string; text: string }>;
+  steps?: string[];
+  tableHeaders?: string[];
+  tableRows?: string[][];
+}
 
 interface Slideshow {
   id: string;
@@ -206,7 +222,97 @@ function SlideRenderer({
 
   if (!slide) return null;
 
-  const safe = sanitizeLayout(slide);
+  // Handle new NotebookLM-style types first
+  if (slide.type === 'hero_metric') {
+    return (
+      <SlideFrame themeId={themeId} accent="orange">
+        <div className="flex-1 flex flex-col justify-center h-full">
+          <p className="text-sm font-semibold text-stone-500 uppercase tracking-wide mb-6">{slide.heading}</p>
+          <div className="text-6xl sm:text-8xl font-black text-accent-600 tracking-tight mb-2">{slide.metric}</div>
+          <div className="text-xl font-semibold text-stone-800 mb-4">{slide.metricLabel}</div>
+          {slide.bullets && slide.bullets.length > 0 && (
+            <p className="text-stone-500 max-w-xl">{slide.bullets[0]}</p>
+          )}
+        </div>
+      </SlideFrame>
+    );
+  }
+
+  if (slide.type === 'cards' && slide.cards) {
+    return (
+      <SlideFrame themeId={themeId} accent="emerald">
+        <div className="flex-1 flex flex-col h-full">
+          <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-6">{slide.heading}</h2>
+          <div className="flex-1 grid grid-cols-2 gap-4">
+            {slide.cards.map((c, i) => (
+              <div key={i} className="bg-stone-50 border border-stone-200 rounded-xl p-4 sm:p-5 flex flex-col">
+                <div className="text-2xl mb-2">{c.icon}</div>
+                <h3 className="font-bold text-stone-900 mb-1">{c.title}</h3>
+                <div className="text-xs font-semibold text-accent-700 mb-2">{c.subtitle}</div>
+                <p className="text-sm text-stone-600 leading-relaxed">{c.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </SlideFrame>
+    );
+  }
+
+  if (slide.type === 'split_visual' && slide.steps) {
+    return (
+      <SlideFrame themeId={themeId} accent="rose">
+        <div className="flex-1 flex flex-col h-full">
+          <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-6">{slide.heading}</h2>
+          <div className="flex-1 grid grid-cols-2 gap-8">
+            <div className="flex items-center">
+              <p className="text-base text-stone-700 leading-relaxed">{slide.bullets?.[0]}</p>
+            </div>
+            <div className="flex flex-col justify-center space-y-3">
+              {slide.steps.map((step, i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-full bg-accent-500 text-white text-sm font-bold flex items-center justify-center shrink-0">
+                    {i + 1}
+                  </div>
+                  <p className="text-sm text-stone-700">{step}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </SlideFrame>
+    );
+  }
+
+  if (slide.type === 'table' && slide.tableHeaders && slide.tableRows) {
+    return (
+      <SlideFrame themeId={themeId} accent="default">
+        <div className="flex-1 flex flex-col h-full">
+          <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-6">{slide.heading}</h2>
+          <div className="flex-1 overflow-hidden">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="bg-stone-100">
+                  <th className="text-left p-3 font-semibold text-stone-800 border-b border-stone-200">{slide.tableHeaders[0]}</th>
+                  <th className="text-left p-3 font-semibold text-stone-800 border-b border-stone-200">{slide.tableHeaders[1]}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slide.tableRows.map((row, i) => (
+                  <tr key={i} className="border-b border-stone-100">
+                    <td className="p-3 text-stone-600 font-medium align-top">{row[0]}</td>
+                    <td className="p-3 text-stone-700 align-top">{row[1]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </SlideFrame>
+    );
+  }
+
+  // Existing layout logic for old types
+  const safe = sanitizeLayout(slide as unknown as SlideData);
 
   switch (safe.type) {
     case 'section':
@@ -220,7 +326,6 @@ function SlideRenderer({
       return <BulletsLayout slide={safe} themeId={themeId} />;
   }
 }
-
 /* ─────────────────────────────────────────────────────────────
    MAIN PANEL
    ───────────────────────────────────────────────────────────── */
