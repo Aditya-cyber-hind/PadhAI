@@ -59,7 +59,7 @@ ${contextText.slice(0, 6000)}`;
     }
 
     // Single voice for now. We will split for two voices in the next iteration.
-    const voiceId = '21m00Tcm4TlvDq8ikWAM'; // Rachel
+    const voiceId = 'CwhRBWXzGAHq8TQ4Fs17'; // Roger (free-tier default voice)
 
     const ttsRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
       method: 'POST',
