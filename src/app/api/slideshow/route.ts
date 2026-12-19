@@ -14,6 +14,10 @@ import { DEFAULT_THEME, THEMES, type ThemeId } from '@/lib/slideshow/themes';
 
 export const maxDuration = 60;
 
+// NOTE: Every property must be in `required` — Groq's JSON schema validator
+// requires it. Fields that aren't used for a given slide type are sent as
+// empty strings or empty arrays.
+
 const SlideSchema = z.object({
   type: z.enum(['section', 'bullets', 'statement', 'takeaway', 'hero_metric', 'cards', 'split_visual', 'table']),
   layout: z.enum([
@@ -22,32 +26,32 @@ const SlideSchema = z.object({
     'hero', 'left', 'underlined',
     'numbered', 'checklist', 'icons',
     'metric', 'card-grid', 'visual-split', 'data-table',
-  ]).describe('Pick the layout that fits the content.'),
-  heading: z.string().describe('Short heading — 2-6 words'),
-  bullets: z.array(z.string()).min(0).max(6).describe('For "bullets" type: 2-6 points. Empty array for other types.'),
-  statement: z.string().describe('For "statement" type: one sentence. Empty string for other types.'),
-  sectionNumber: z.string().describe('For "section" type: a number or short word like "01". Empty string for other types.'),
-  sectionLabel: z.string().describe('For "section" type: the section name. Empty string for other types.'),
-  takeaways: z.array(z.string()).min(0).max(4).describe('For "takeaway" type: 2-4 short lines. Empty array for other types.'),
-  math: z.string().describe('Optional $...$ formula. Use empty string "" if none.'),
-  notes: z.string().describe('1-2 sentences of speaker notes.'),
-  metric: z.string().optional().describe('For "hero_metric": big number or short phrase'),
-  metricLabel: z.string().optional().describe('For "hero_metric": short label under metric'),
+  ]),
+  heading: z.string(),
+  bullets: z.array(z.string()),
+  statement: z.string(),
+  sectionNumber: z.string(),
+  sectionLabel: z.string(),
+  takeaways: z.array(z.string()),
+  math: z.string(),
+  notes: z.string(),
+  metric: z.string(),
+  metricLabel: z.string(),
   cards: z.array(z.object({
     icon: z.string(),
     title: z.string(),
     subtitle: z.string(),
     text: z.string(),
-  })).optional().describe('For "cards": array of 2-4 objects'),
-  steps: z.array(z.string()).optional().describe('For "split_visual": 2-4 steps for the right side'),
-  tableHeaders: z.array(z.string()).length(2).optional().describe('For "table": 2 column headers'),
-  tableRows: z.array(z.array(z.string()).length(2)).optional().describe('For "table": rows'),
+  })),
+  steps: z.array(z.string()),
+  tableHeaders: z.array(z.string()),
+  tableRows: z.array(z.array(z.string())),
 });
 
 const SlideshowSchema = z.object({
-  title: z.string().describe('Deck title — 3-8 words'),
-  subtitle: z.string().describe('One-line subtitle'),
-  slides: z.array(SlideSchema).min(4).max(20),
+  title: z.string(),
+  subtitle: z.string(),
+  slides: z.array(SlideSchema),
 });
 
 const COUNT_MAP: Record<string, number> = {
@@ -168,7 +172,13 @@ export async function POST(req: NextRequest) {
 - At least 1 slide of type "cards" (if there are 2-4 related concepts)
 - At least 1 slide of type "table" OR "split_visual"
 
-**EXACT SHAPES FOR NEW TYPES (use these, verbatim structure):**
+**IMPORTANT: EVERY slide object MUST include ALL of these keys, even if empty:**
+type, layout, heading, bullets, statement, sectionNumber, sectionLabel,
+takeaways, math, notes, metric, metricLabel, cards, steps, tableHeaders, tableRows.
+
+For unused fields: use \`""\` for strings, \`[]\` for arrays. Do NOT omit any key.
+
+**EXACT SHAPES FOR NEW TYPES:**
 
 TYPE "hero_metric" — for statistics, dates, big concepts:
 {
@@ -183,7 +193,11 @@ TYPE "hero_metric" — for statistics, dates, big concepts:
   "sectionLabel": "",
   "takeaways": [],
   "math": "",
-  "notes": "One sentence of speaker notes."
+  "notes": "One sentence of speaker notes.",
+  "cards": [],
+  "steps": [],
+  "tableHeaders": [],
+  "tableRows": []
 }
 
 TYPE "cards" — for 2-4 related concepts in a grid:
@@ -203,7 +217,12 @@ TYPE "cards" — for 2-4 related concepts in a grid:
   "sectionLabel": "",
   "takeaways": [],
   "math": "",
-  "notes": "One sentence of speaker notes."
+  "notes": "One sentence of speaker notes.",
+  "metric": "",
+  "metricLabel": "",
+  "steps": [],
+  "tableHeaders": [],
+  "tableRows": []
 }
 
 TYPE "table" — for 2-column comparisons:
@@ -223,7 +242,11 @@ TYPE "table" — for 2-column comparisons:
   "sectionLabel": "",
   "takeaways": [],
   "math": "",
-  "notes": "One sentence of speaker notes."
+  "notes": "One sentence of speaker notes.",
+  "metric": "",
+  "metricLabel": "",
+  "cards": [],
+  "steps": []
 }
 
 TYPE "split_visual" — text on left, steps on right:
@@ -238,10 +261,15 @@ TYPE "split_visual" — text on left, steps on right:
   "sectionLabel": "",
   "takeaways": [],
   "math": "",
-  "notes": "One sentence of speaker notes."
+  "notes": "One sentence of speaker notes.",
+  "metric": "",
+  "metricLabel": "",
+  "cards": [],
+  "tableHeaders": [],
+  "tableRows": []
 }
 
-**OLD TYPES (you may still use 1-3 of these for variety):**
+**OLD TYPES (use 1-3 of these for variety):**
 
 - "section": break deck into parts (layout: number-hero | split | badge)
 - "bullets": text points (layout: list | two-column | icon-grid | flow)
@@ -262,12 +290,12 @@ TYPE "split_visual" — text on left, steps on right:
 
 **RULES:**
 - Every slide has "heading" (2-6 words) and "notes" (1-2 sentences).
-- For fields not used in a type, use "" for strings and [] for arrays. DO NOT omit them.
 - ONLY use facts from the source.
 - The "metric" field must contain ONLY a number or short phrase (e.g. "968 Million", "1966", "Article 326"). NOT a sentence.
-- "cards" array must have 2-4 objects. Each object must have all 4 keys: icon, title, subtitle, text.
-- "tableRows" must have 2-5 rows. Each row must have exactly 2 cells.
-- "steps" array must have 2-4 items.
+- "cards" array must have 2-4 objects when used. Each object must have all 4 keys: icon, title, subtitle, text.
+- "tableRows" must have 2-5 rows when used. Each row must have exactly 2 cells.
+- "steps" array must have 2-4 items when used.
+- NEVER omit a key. Use empty string or empty array instead.
 
 **SOURCE:**
 ${safeSources}
