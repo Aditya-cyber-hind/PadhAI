@@ -9,6 +9,7 @@ import FlashcardPanel from './FlashcardPanel';
 import BrainMapPanel from './BrainMapPanel';
 import ReportPanel from './ReportPanel';
 import SlideshowPanel from './SlideshowPanel';
+import PodcastPanel from './PodcastPanel';
 import NotebookExportButton from './NotebookExportButton';
 import ErrorBoundary from './ErrorBoundary';
 import { tabCrossFade } from '@/lib/motion';
@@ -20,7 +21,8 @@ export type FeatureTab =
   | 'flashcards'
   | 'slideshow'
   | 'brainmap'
-  | 'report';
+  | 'report'
+  | 'podcast';
 
 interface Props {
   sources: string;
@@ -45,6 +47,7 @@ const STUDY_TABS: Array<{ id: FeatureTab; label: string }> = [
   { id: 'slideshow', label: '📊 Slideshow' },
   { id: 'brainmap', label: '🧠 Brain Map' },
   { id: 'report', label: '📄 Report' },
+  { id: 'podcast', label: '🎙️ Podcast' },
 ];
 
 const CODING_TABS: Array<{ id: FeatureTab; label: string }> = [
@@ -52,6 +55,7 @@ const CODING_TABS: Array<{ id: FeatureTab; label: string }> = [
   { id: 'chat', label: '💬 Chat' },
   { id: 'flashcards', label: '🃏 Flashcards' },
   { id: 'brainmap', label: '🧠 Brain Map' },
+  { id: 'podcast', label: '🎙️ Podcast' },
 ];
 
 const TAB_LABELS: Record<FeatureTab, string> = {
@@ -62,6 +66,7 @@ const TAB_LABELS: Record<FeatureTab, string> = {
   slideshow: 'Slideshow',
   brainmap: 'Brain Map',
   report: 'Report',
+  podcast: 'Podcast',
 };
 
 export default function FeatureTabs({
@@ -250,6 +255,19 @@ export default function FeatureTabs({
                     sources={sources}
                     notebookId={notebookId}
                     hasSources={hasSources}
+                  />
+                </ErrorBoundary>
+              </div>
+            )}
+            {activeTab === 'podcast' && (
+              <div className="absolute inset-0 w-full min-w-0 overflow-y-auto">
+                <ErrorBoundary
+                  label={TAB_LABELS.podcast}
+                  key={`boundary-podcast-${notebookId}`}
+                >
+                  <PodcastPanel
+                    key={`podcast-${notebookId}`}
+                    notebookId={notebookId}
                   />
                 </ErrorBoundary>
               </div>
