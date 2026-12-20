@@ -1,22 +1,26 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  webpack: (config, { isServer }) => {
+  webpack: (config, { isServer, webpack: webpackInstance }) => {
     if (!isServer) {
-      // Ignore Node.js built-ins when bundling for the browser
+      // 1. Strip the `node:` prefix so fallbacks apply to node:fs, node:https, etc.
+      config.plugins.push(
+        new webpackInstance.NormalModuleReplacementPlugin(
+          /^node:(.*)$/,
+          (resource: any) => {
+            resource.request = resource.request.replace(/^node:/, '');
+          }
+        )
+      );
+
+      // 2. Now the fallbacks will match the stripped names
       config.resolve.fallback = {
         ...config.resolve.fallback,
         fs: false,
-        'node:fs': false,
-        'node:fs/promises': false,
         https: false,
-        'node:https': false,
         path: false,
-        'node:path': false,
         os: false,
-        'node:os': false,
         crypto: false,
-        'node:crypto': false,
       };
     }
     return config;
