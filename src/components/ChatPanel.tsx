@@ -506,7 +506,7 @@ export default function ChatPanel({
                               },
 
                               pre({ children }: any) {
-                                // 1. Check for Charts
+                                // 1. Chart blocks
                                 const chartRaw = extractChartPayload(children);
                                 if (chartRaw !== null) {
                                   const payload = parseChartPayload(chartRaw);
@@ -519,21 +519,37 @@ export default function ChatPanel({
                                   );
                                 }
 
-                                // 2. Check for Runnable JS Code
+                                // 2. Runnable JavaScript — handle both array and string children
                                 const child = Array.isArray(children) ? children[0] : children;
                                 const className = child?.props?.className || '';
-                                const isRunnable = 
-                                  className.includes('language-javascript') || 
-                                  className.includes('language-js') || 
-                                  className.includes('language-node');
+                                const rawChildren = child?.props?.children;
 
-                                if (isRunnable) {
-                                  const codeString = child?.props?.children?.[0] || '';
-                                  return <CodeRunner initialCode={String(codeString).trim()} />;
+                                let codeString = '';
+                                if (typeof rawChildren === 'string') {
+                                  codeString = rawChildren;
+                                } else if (Array.isArray(rawChildren)) {
+                                  codeString = rawChildren.map(String).join('');
+                                } else if (rawChildren != null) {
+                                  codeString = String(rawChildren);
                                 }
 
-                                // 3. Default Code Block
-                                return <pre className="not-prose my-3 p-3 rounded-lg bg-stone-900 text-stone-100 text-xs overflow-x-auto">{children}</pre>;
+                                const isRunnable =
+                                  className.includes('language-javascript') ||
+                                  className.includes('language-js') ||
+                                  className.includes('language-node') ||
+                                  className.includes('language-typescript') ||
+                                  className.includes('language-ts');
+
+                                if (isRunnable && codeString.trim()) {
+                                  return <CodeRunner initialCode={codeString.trim()} />;
+                                }
+
+                                // 3. Default code block
+                                return (
+                                  <pre className="not-prose my-3 p-3 rounded-lg bg-stone-900 text-stone-100 text-xs overflow-x-auto">
+                                    {children}
+                                  </pre>
+                                );
                               },
                               code({ className, children }: any) { return <code className={className}>{children}</code>; },
                             }}
