@@ -96,7 +96,7 @@ function SlideFrame({ themeId, accent = 'default', children }: FrameProps) {
           <div className="absolute bottom-0 right-1/4 w-1/2 h-1/2 rounded-full bg-orange-600 blur-[120px]" />
         </div>
         <div className="relative z-10 w-full h-full flex items-center justify-center px-10 sm:px-16 md:px-24 py-14">
-          <div className="w-full max-w-5xl">{children}</div>
+         <div className="w-full max-w-5xl text-white">{children}</div>
         </div>
       </div>
     );
@@ -157,11 +157,11 @@ function TitleSlide({
           <div className="inline-block mb-6 px-3 py-1 rounded-full border border-stone-700 text-xs uppercase tracking-[0.2em] text-stone-400">
             {slideCount} slides
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl md:text-7xl font-black leading-tight mb-6">
+          <h1 className="font-display text-4xl sm:text-5xl md:text-7xl font-black leading-tight mb-6 text-white">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-lg sm:text-xl md:text-2xl text-stone-400 max-w-2xl mx-auto">
+            <p className="text-lg sm:text-xl md:text-2xl text-stone-300 max-w-2xl mx-auto">
               {subtitle}
             </p>
           )}
@@ -170,7 +170,6 @@ function TitleSlide({
     );
   }
 
-  // Notion
   return (
     <SlideFrame themeId="notion">
       <div className="max-w-4xl">
@@ -222,16 +221,27 @@ function SlideRenderer({
 
   if (!slide) return null;
 
-  // Handle new NotebookLM-style types first
+  const isDark = themeId === 'bold';
+  const headingClass = isDark ? 'text-white' : 'text-stone-900';
+  const bodyClass = isDark ? 'text-stone-300' : 'text-stone-700';
+  const mutedClass = isDark ? 'text-stone-400' : 'text-stone-500';
+  const cardBg = isDark ? 'bg-stone-900 border-stone-800' : 'bg-stone-50 border-stone-200';
+
   if (slide.type === 'hero_metric') {
     return (
       <SlideFrame themeId={themeId} accent="orange">
         <div className="flex-1 flex flex-col justify-center h-full">
-          <p className="text-sm font-semibold text-stone-500 uppercase tracking-wide mb-6">{slide.heading}</p>
-          <div className="text-6xl sm:text-8xl font-black text-accent-600 tracking-tight mb-2">{slide.metric}</div>
-          <div className="text-xl font-semibold text-stone-800 mb-4">{slide.metricLabel}</div>
+          <p className={`text-sm font-semibold uppercase tracking-wide mb-6 ${mutedClass}`}>
+            {slide.heading}
+          </p>
+          <div className="text-6xl sm:text-8xl font-black text-accent-500 tracking-tight mb-2">
+            {slide.metric}
+          </div>
+          <div className={`text-xl font-semibold mb-4 ${headingClass}`}>
+            {slide.metricLabel}
+          </div>
           {slide.bullets && slide.bullets.length > 0 && (
-            <p className="text-stone-500 max-w-xl">{slide.bullets[0]}</p>
+            <p className={`max-w-xl ${bodyClass}`}>{slide.bullets[0]}</p>
           )}
         </div>
       </SlideFrame>
@@ -242,14 +252,18 @@ function SlideRenderer({
     return (
       <SlideFrame themeId={themeId} accent="emerald">
         <div className="flex-1 flex flex-col h-full">
-          <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-6">{slide.heading}</h2>
+          <h2 className={`text-2xl sm:text-3xl font-bold mb-6 ${headingClass}`}>
+            {slide.heading}
+          </h2>
           <div className="flex-1 grid grid-cols-2 gap-4">
             {slide.cards.map((c, i) => (
-              <div key={i} className="bg-stone-50 border border-stone-200 rounded-xl p-4 sm:p-5 flex flex-col">
+              <div key={i} className={`border rounded-xl p-4 sm:p-5 flex flex-col ${cardBg}`}>
                 <div className="text-2xl mb-2">{c.icon}</div>
-                <h3 className="font-bold text-stone-900 mb-1">{c.title}</h3>
-                <div className="text-xs font-semibold text-accent-700 mb-2">{c.subtitle}</div>
-                <p className="text-sm text-stone-600 leading-relaxed">{c.text}</p>
+                <h3 className={`font-bold mb-1 ${headingClass}`}>{c.title}</h3>
+                <div className="text-xs font-semibold text-accent-500 mb-2">
+                  {c.subtitle}
+                </div>
+                <p className={`text-sm leading-relaxed ${bodyClass}`}>{c.text}</p>
               </div>
             ))}
           </div>
@@ -262,10 +276,14 @@ function SlideRenderer({
     return (
       <SlideFrame themeId={themeId} accent="rose">
         <div className="flex-1 flex flex-col h-full">
-          <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-6">{slide.heading}</h2>
+          <h2 className={`text-2xl sm:text-3xl font-bold mb-6 ${headingClass}`}>
+            {slide.heading}
+          </h2>
           <div className="flex-1 grid grid-cols-2 gap-8">
             <div className="flex items-center">
-              <p className="text-base text-stone-700 leading-relaxed">{slide.bullets?.[0]}</p>
+              <p className={`text-base leading-relaxed ${bodyClass}`}>
+                {slide.bullets?.[0]}
+              </p>
             </div>
             <div className="flex flex-col justify-center space-y-3">
               {slide.steps.map((step, i) => (
@@ -273,7 +291,7 @@ function SlideRenderer({
                   <div className="w-7 h-7 rounded-full bg-accent-500 text-white text-sm font-bold flex items-center justify-center shrink-0">
                     {i + 1}
                   </div>
-                  <p className="text-sm text-stone-700">{step}</p>
+                  <p className={`text-sm ${bodyClass}`}>{step}</p>
                 </div>
               ))}
             </div>
@@ -287,20 +305,30 @@ function SlideRenderer({
     return (
       <SlideFrame themeId={themeId} accent="default">
         <div className="flex-1 flex flex-col h-full">
-          <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-6">{slide.heading}</h2>
+          <h2 className={`text-2xl sm:text-3xl font-bold mb-6 ${headingClass}`}>
+            {slide.heading}
+          </h2>
           <div className="flex-1 overflow-hidden">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="bg-stone-100">
-                  <th className="text-left p-3 font-semibold text-stone-800 border-b border-stone-200">{slide.tableHeaders[0]}</th>
-                  <th className="text-left p-3 font-semibold text-stone-800 border-b border-stone-200">{slide.tableHeaders[1]}</th>
+                <tr className={isDark ? 'bg-stone-800' : 'bg-stone-100'}>
+                  <th className={`text-left p-3 font-semibold border-b ${isDark ? 'text-white border-stone-700' : 'text-stone-800 border-stone-200'}`}>
+                    {slide.tableHeaders[0]}
+                  </th>
+                  <th className={`text-left p-3 font-semibold border-b ${isDark ? 'text-white border-stone-700' : 'text-stone-800 border-stone-200'}`}>
+                    {slide.tableHeaders[1]}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {slide.tableRows.map((row, i) => (
-                  <tr key={i} className="border-b border-stone-100">
-                    <td className="p-3 text-stone-600 font-medium align-top">{row[0]}</td>
-                    <td className="p-3 text-stone-700 align-top">{row[1]}</td>
+                  <tr key={i} className={isDark ? 'border-b border-stone-800' : 'border-b border-stone-100'}>
+                    <td className={`p-3 font-medium align-top ${isDark ? 'text-stone-300' : 'text-stone-600'}`}>
+                      {row[0]}
+                    </td>
+                    <td className={`p-3 align-top ${isDark ? 'text-stone-400' : 'text-stone-700'}`}>
+                      {row[1]}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -311,7 +339,6 @@ function SlideRenderer({
     );
   }
 
-  // Existing layout logic for old types
   const safe = sanitizeLayout(slide as unknown as SlideData);
 
   switch (safe.type) {
