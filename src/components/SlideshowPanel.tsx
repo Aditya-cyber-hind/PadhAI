@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { buildPptx } from '@/lib/slideshow/pptx';
 import { motion } from 'motion/react';
 import ConfirmModal from './ConfirmModal';
 import EmptyState from './EmptyState';
@@ -399,6 +400,33 @@ export default function SlideshowPanel({ sources, notebookId, hasSources }: Prop
     };
   }, [notebookId]);
 
+  const [downloading, setDownloading] = useState(false);
+
+  const downloadPptx = async () => {
+    if (!deck || downloading) return;
+    setDownloading(true);
+    try {
+      const blob = await buildPptx({
+        title: deck.title,
+        subtitle: deck.subtitle,
+        theme: deck.theme,
+        slides: deck.slides as any,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${deck.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pptx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('[pptx] download failed:', err);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const generate = async () => {
     if (!hasSources) {
       setError('Please upload a PDF or paste some text first.');
@@ -718,6 +746,13 @@ export default function SlideshowPanel({ sources, notebookId, hasSources }: Prop
                 className="text-xs px-3 py-1.5 border border-stone-300 rounded-lg hover:bg-stone-100 hover:border-red-300 hover:text-red-600 transition"
               >
                 🗑️ Clear
+              </button>
+              <button
+                onClick={downloadPptx}
+                disabled={downloading}
+                className="text-xs px-3 py-1.5 border border-stone-300 rounded-lg hover:bg-stone-100 hover:border-accent-400 hover:text-accent-700 transition disabled:opacity-40"
+              >
+                {downloading ? '⏳ Building...' : '📥 Download .pptx'}
               </button>
               <button
                 onClick={startPresenting}
