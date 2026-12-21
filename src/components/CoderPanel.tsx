@@ -10,6 +10,7 @@ import rehypeKatex from 'rehype-katex';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import ConfirmModal from './ConfirmModal';
+import CodeRunner from './CodeRunner';
 
 interface Props {
   notebookId: string;

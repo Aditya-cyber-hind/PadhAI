@@ -12,7 +12,7 @@
 
 ## 1. Organizer Permission and Existing Project Disclosure
 
-PadhAI is an existing open-source project that was developed and published before Cosmo Hacks 2026. Before participating, I contacted the hackathon organizers directly to confirm whether I could use PadhAI as my starting platform and develop substantial new features during the official hackathon period.
+PadhAI is an existing open-source project that was developed and published before Cosmo Hacks 2026. Before participating, I contacted the hackathon organizers to confirm whether I could use PadhAI as my starting platform and develop substantial new features during the official hackathon period.
 
 The organizers explicitly approved this approach:
 
@@ -20,37 +20,43 @@ The organizers explicitly approved this approach:
 
 **Proof of permission:** [`docs/permission.png`](./docs/permission.png)
 
-In accordance with this permission, I have documented the pre-existing functionality separately from the features developed during the hackathon. Git history and a dedicated baseline tag provide a way to distinguish the two.
+In accordance with this permission, I have documented the pre-existing functionality separately from the features developed during the hackathon. Git history and a dedicated baseline tag provide a reference for distinguishing the original project from subsequent development.
 
 ## 2. Establishing the Baseline
 
-The exact state of the repository immediately before the hackathon development period is preserved using the following Git tag:
+The repository state used as the starting point for hackathon development is identified by the following Git tag:
 
-`cosmo-hacks-2026-baseline`
+```bash
+cosmo-hacks-2026-baseline
+```
 
 This tag serves as the reference point for identifying hackathon-specific development.
 
-To inspect all commits made after the baseline:
+To inspect commits made after the baseline:
 
 ```bash
 git log cosmo-hacks-2026-baseline..HEAD --oneline
 ```
 
-To inspect the changes introduced across the entire hackathon development period:
+To inspect the overall file-level changes:
 
 ```bash
 git diff cosmo-hacks-2026-baseline..HEAD --stat
 ```
 
-Every commit reachable from `HEAD` after the baseline tag represents work documented as part of the hackathon development period.
+To inspect the complete code differences:
 
----
+```bash
+git diff cosmo-hacks-2026-baseline..HEAD
+```
+
+The baseline tag, commit history, and code differences collectively provide a record of development undertaken during Cosmo Hacks 2026.
 
 ## 3. Pre-Existing Functionality
 
 The following capabilities were developed and integrated into PadhAI before December 18, 2026. They form the foundation on which the hackathon-specific features are being built.
 
-### Core AI Study Workspace
+### 3.1 Core AI Study Workspace
 
 - Retrieval-Augmented Generation (RAG) chat with inline citations and a citation drawer.
 - PDF upload and scanned-document OCR.
@@ -61,7 +67,7 @@ The following capabilities were developed and integrated into PadhAI before Dece
 - Custom instructions for individual notebooks.
 - Google sign-in through Neon Auth.
 
-### Active Learning and Assessment
+### 3.2 Active Learning and Assessment
 
 - AI-generated quizzes with persistent storage and attempt tracking.
 - Cross-attempt weak-topic analysis.
@@ -70,7 +76,7 @@ The following capabilities were developed and integrated into PadhAI before Dece
 - Emoji-rich AI responses.
 - NotebookLM-style expandable reasoning sections.
 
-### Content Creation and Export
+### 3.3 Content Creation and Export
 
 - Basic slideshow generator with five layout types.
 - Persistent AI report writer.
@@ -80,7 +86,7 @@ The following capabilities were developed and integrated into PadhAI before Dece
 - Markdown and Anki CSV exports.
 - Shareable, read-only notebook links.
 
-### Interface and Infrastructure
+### 3.4 Interface and Infrastructure
 
 - First-class notebook folders.
 - Six interface themes and four reading fonts.
@@ -91,155 +97,181 @@ The following capabilities were developed and integrated into PadhAI before Dece
 
 These capabilities are part of the original PadhAI platform and are not being claimed as newly developed hackathon features.
 
----
-
 ## 4. Work Developed During Cosmo Hacks 2026
 
 The following features represent new development undertaken during the official hackathon period.
 
-### Shipped Features
-
-#### 4.1 AI Podcast Generation from Notebook Sources
+### 4.1 AI Podcast Generation from Notebook Sources
 
 **Development date:** December 19, 2026
 
 **Key files added:**
 
-- `src/app/api/podcast/route.ts` — Backend API responsible for source retrieval, script generation and audio synthesis.
-- `src/components/PodcastPanel.tsx` — Frontend interface containing the generation controls, audio player and script viewer.
-- `src/components/FeatureTabs.tsx` — Updated feature navigation with a dedicated Podcast tab.
+- `src/app/api/podcast/route.ts` — Source retrieval, script generation, and audio synthesis.
+- `src/components/PodcastPanel.tsx` — Generation controls, audio player, and script viewer.
+- `src/components/FeatureTabs.tsx` — Integration of the dedicated Podcast tab.
+
+**What it does:**
+
+Transforms a student's notebook content into an audio-based learning experience through a source-grounded podcast.
 
 **How it works:**
 
-PadhAI transforms the contents of a student's notebook into an audio-based learning experience through a source-grounded, two-host podcast.
+1. **Source Retrieval:** Retrieves the 15 most relevant chunks from the notebook's isolated vector namespace.
+2. **Script Generation:** Sends the retrieved content to an LLM to generate a concise, approximately 90-second, single-voice explanation.
+3. **Text-to-Speech:** Sends the generated script to ElevenLabs for audio synthesis using the free-tier Roger voice and `eleven_turbo_v2_5` model.
+4. **Audio Delivery:** Returns the generated script and base64-encoded MP3 to the frontend for inline playback.
 
-The generation pipeline follows these steps:
+### 4.2 NotebookLM-Style Slideshow Engine
 
-1. **Source Retrieval:** Retrieves the 15 most relevant text chunks from the notebook's isolated vector namespace.
-2. **Script Generation:** Sends the retrieved content to an LLM, which generates an approximately two-minute dialogue between two hosts (Host A and Host B).
-3. **Text-to-Speech:** Sends the generated dialogue to ElevenLabs for audio synthesis, using the free-tier Roger voice.
-4. **Audio Delivery:** Returns the generated script and base64-encoded MP3 audio to the frontend.
-5. **Playback:** Displays the script alongside an inline audio player, allowing students to listen to and follow the discussion.
+**Development date:** December 19, 2026
 
-The generated discussion is grounded in the notebook's retrieved sources rather than being an unrelated general-purpose podcast.
+**Key files updated:**
 
-**How to test the feature:**
+- `src/app/api/slideshow/route.ts` — Updated schema and prompt for structured slide layouts.
+- `src/components/SlideshowPanel.tsx` — Added layout renderers and theme-aware text colors.
 
-1. Open PadhAI.
-2. Create or open a notebook containing learning materials.
-3. Navigate to the Podcast tab.
-4. Select **Generate Podcast**.
-5. Wait for the script and audio to be generated.
-6. Listen to the resulting two-host discussion directly within the application.
+**What it does:**
 
-**Development evidence:** The implementation is documented in the Git commit history following `cosmo-hacks-2026-baseline`.
+Replaces the earlier flat-text slideshow approach with a structured, JSON-based layout engine. Four additional layout types were introduced:
 
-### Features Currently in Development
+- **`hero_metric`** — A prominent number or short phrase accompanied by a label.
+- **`cards`** — A grid of two to four related concept cards with icons.
+- **`table`** — A clean, two-column comparison table.
+- **`split_visual`** — A paragraph on the left and numbered steps on the right.
 
-The following features are being developed during the hackathon period but are not yet being claimed as shipped:
+All four layouts render within the existing three theme frames: Editorial, Bold, and Notion. The slideshow also retains presentation mode and speaker notes.
 
-- **Advanced Slideshow Engine:** A structured JSON-based generation system for more flexible, content-aware slide layouts.
-- **PowerPoint Export:** Downloadable `.pptx` presentations using `pptxgenjs`.
-- **Interactive Code Execution:** Browser-based coding and execution through WebContainers.
+### 4.3 PowerPoint (PPTX) Export
 
-### Planned Features
+**Development date:** December 20, 2026
 
-These are future development goals and are not included among the currently shipped hackathon deliverables:
+**Key files added or updated:**
+
+- `src/lib/slideshow/pptx.ts` — PowerPoint export builder using `pptxgenjs`.
+- `src/components/SlideshowPanel.tsx` — Added a Download `.pptx` button to the deck header.
+- `next.config.ts` — Added a Webpack `NormalModuleReplacementPlugin` configuration to handle `node:`-prefixed imports from `pptxgenjs` during browser bundling.
+
+**What it does:**
+
+Allows users to export generated slideshows as editable PowerPoint presentations.
+
+The export system converts supported slide layouts into PowerPoint slides, including:
+
+- Hero metrics.
+- Card grids.
+- Tables.
+- Split visuals.
+- Bulleted lists.
+- Takeaway slides.
+
+It uses theme-aware colors corresponding to the in-app Editorial, Bold, and Notion themes. PowerPoint generation runs through the browser-side `pptxgenjs` library, avoiding a separate server round-trip for the export.
+
+### 4.4 Interactive Code Execution with WebContainers
+
+**Development date:** December 21, 2026
+
+**Key files added or updated:**
+
+- `src/components/CodeRunner.tsx` — Browser-based code runner using StackBlitz WebContainers.
+- `src/components/ChatPanel.tsx` — Added a preprocessing handler to detect JavaScript code blocks and render the `CodeRunner` component.
+- `next.config.ts` — Added Cross-Origin-Embedder-Policy (COEP) and Cross-Origin-Opener-Policy (COOP) headers required for WebContainer isolation.
+
+**What it does:**
+
+Allows students to execute JavaScript code generated in AI responses directly within the browser.
+
+When the AI response contains a supported JavaScript code block, a **Run** button appears. Clicking it starts a browser-based Node.js environment through WebContainers and displays the execution output inline.
+
+Code execution takes place within the WebContainers environment rather than being sent to a custom application server for execution.
+
+This feature makes it easier for students to experiment with code, understand programming examples, and learn through practical interaction.
+
+### 4.5 Features Currently in Development
+
+- **Source Selection:** Checkboxes in the Quiz, Flashcards, and Slideshow modals to filter which notebook sources are used during generation.
+- **PWA Support:** Installable Progressive Web App functionality using a web app manifest and service worker.
+
+### 4.6 Planned Features
 
 - **Voice-First Study Mode:** Speech-based interaction using the Web Speech API.
-- **Progressive Web App (PWA):** Installable application support for a more accessible study experience.
-
----
 
 ## 5. Technology and AI Tools
 
-PadhAI uses a combination of modern web technologies, AI inference providers, vector retrieval and external services.
+### 5.1 AI and Language Models
 
-### AI and Language Models
-
-- **Groq:** LLM inference and speech-related capabilities.
+- **Groq:** LLM inference, speech-to-text, and text-to-speech capabilities.
 - **Google Gemini:** Language-model fallback.
 - **ElevenLabs:** Text-to-speech synthesis for AI-generated podcast audio.
-- **Claude and Gemini:** AI-assisted debugging, code review and development support.
+- **Claude and Gemini:** AI-assisted debugging, code review, and development support.
 
-### Development and Infrastructure
+### 5.2 Development and Infrastructure
 
 - React
 - TypeScript
+- Next.js 16
 - Vercel
 - Neon Serverless PostgreSQL
 - Upstash Vector
 - Tailwind CSS
-- GitHub Actions
 - Recharts
-- `pptxgenjs` (for the slideshow export currently in development)
-- WebContainers (for interactive code execution currently in development)
+- `pptxgenjs` — PowerPoint generation
+- `@webcontainer/api` — Browser-based code execution
+- GitHub Actions
 
-### AI-Assistance Disclosure
+### 5.3 AI-Assistance Disclosure
 
-AI coding assistants were used during development to help debug React and TypeScript issues, generate boilerplate code and explore architectural approaches.
+AI coding assistants were used during development to help debug React and TypeScript issues, generate boilerplate code, and explore architectural approaches.
 
-However, the product concept, feature selection, architectural decisions, implementation direction, testing and final integration decisions were handled by me.
+However, the product concept, feature selection, architectural direction, implementation decisions, testing, and final integration decisions were handled by me.
 
 I review and understand the code integrated into the project and can explain the architecture and functionality of its components.
 
----
-
 ## 6. Running the Project Locally
 
-To test PadhAI locally, clone the repository and install its dependencies:
+Clone the repository and install its dependencies:
 
 ```bash
 git clone https://github.com/Aditya-cyber-hind/PadhAI.git
-
 cd PadhAI
-
 npm install --legacy-peer-deps
-
 npm run dev
 ```
 
-**Important:** The application requires the appropriate environment variables and API credentials to access its external services. Refer to `README.md` for the complete setup instructions.
+Refer to `README.md` for complete environment setup instructions.
 
-**Live application:** https://padh-aiaditya.vercel.app/
-
+**Live application:** https://padh-aiaditya.vercel.app/  
 **Source code:** https://github.com/Aditya-cyber-hind/PadhAI
-
----
 
 ## 7. Hackathon Development Commit History
 
-Transparency and verifiable development history are important parts of this submission.
+The following commands can be used to inspect the development history after the baseline tag.
 
-The following command displays the commits made after the established baseline:
+**View all commits after the baseline:**
 
 ```bash
 git log cosmo-hacks-2026-baseline..HEAD --oneline
 ```
 
-For a detailed overview of the files changed:
+**View file-level changes:**
 
 ```bash
 git diff --stat cosmo-hacks-2026-baseline..HEAD
 ```
 
-For the complete changes:
+**View the complete code differences:**
 
 ```bash
 git diff cosmo-hacks-2026-baseline..HEAD
 ```
 
-The baseline tag, commit history and code differences collectively document the development undertaken during Cosmo Hacks 2026.
-
----
+The baseline tag, commit history, and code differences collectively document the development undertaken during Cosmo Hacks 2026.
 
 ## 8. License
 
 PadhAI is an open-source project distributed under the MIT License.
 
-See [`LICENSE`](./LICENSE) for the complete license text.
-
----
+See the [`LICENSE`](./LICENSE) file for the complete license text.
 
 ## 9. About the Developer
 
@@ -247,13 +279,7 @@ See [`LICENSE`](./LICENSE) for the complete license text.
 13-year-old developer from India  
 Founder and solo developer of PadhAI.
 
-- **GitHub:** [Aditya-cyber-hind](https://github.com/Aditya-cyber-hind)
-- **Project:** [PadhAI](https://padh-aiaditya.vercel.app/)
+**GitHub:** [Aditya-cyber-hind](https://github.com/Aditya-cyber-hind)  
+**Project:** [PadhAI](https://github.com/Aditya-cyber-hind/PadhAI)
 
-PadhAI started as an attempt to solve a problem I experienced as a student: using multiple AI tools to study, switching between different platforms and struggling to keep learning materials organized.
-
-I wanted to build a single workspace where students could understand their own learning materials through source-grounded AI conversations, quizzes, flashcards, visual knowledge maps and other interactive learning tools.
-
-Cosmo Hacks 2026 gives me an opportunity to take that existing foundation further by introducing new ways for students to interact with and learn from their study materials.
-
-**PadhAI — Your Documents. Your Knowledge. Your AI Study Workspace.**
+*PadhAI — Your Documents. Your Knowledge. Your AI Study Workspace.*

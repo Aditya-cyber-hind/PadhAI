@@ -7,14 +7,13 @@ interface CodeRunnerProps {
   initialCode: string;
 }
 
-// Module-level singleton — only ONE boot ever happens per page
 let containerPromise: Promise<WebContainer> | null = null;
 
 function getContainer(): Promise<WebContainer> {
   if (!containerPromise) {
     containerPromise = WebContainer.boot().catch((err) => {
-      console.error('[CodeRunner] WebContainer boot failed:', err);
-      containerPromise = null; // allow retry on next call
+      console.error('[CodeRunner] boot failed:', err);
+      containerPromise = null;
       throw err;
     });
   }
@@ -31,19 +30,33 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
 
   useEffect(() => {
     mountedRef.current = true;
+    const t = setTimeout(() => {
+      if (mountedRef.current && isBooting) {
+        setBootError('Boot timed out. Your browser may not support WebContainers.');
+        setIsBooting(false);
+      }
+    }, 15000);
+
     getContainer()
       .then(() => {
-        if (mountedRef.current) setIsBooting(false);
+        if (mountedRef.current) {
+          setIsBooting(false);
+          clearTimeout(t);
+        }
       })
       .catch((err) => {
         if (mountedRef.current) {
           setIsBooting(false);
           setBootError(String(err?.message || err));
+          clearTimeout(t);
         }
       });
+
     return () => {
       mountedRef.current = false;
+      clearTimeout(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleRun = async () => {
@@ -79,41 +92,42 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
     }
   };
 
-  if (bootError) {
-    return (
-      <div className="my-4 border border-stone-200 rounded-xl overflow-hidden bg-white shadow-sm not-prose">
-        <div className="px-3 py-2 bg-stone-50 border-b border-stone-200">
-          <span className="text-xs font-semibold text-stone-600">JavaScript / Node.js</span>
-        </div>
-        <div className="p-3 text-xs text-red-600 bg-red-50">
-          ⚠ Code execution unavailable: {bootError}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="my-4 border border-stone-200 rounded-xl overflow-hidden bg-white shadow-sm not-prose">
+      {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 bg-stone-50 border-b border-stone-200">
         <span className="text-xs font-semibold text-stone-600">JavaScript / Node.js</span>
-        <button
-          onClick={handleRun}
-          disabled={isRunning || isBooting}
-          className="px-3 py-1 bg-accent-500 text-white text-xs font-medium rounded hover:bg-accent-600 disabled:opacity-50 transition"
-        >
-          {isBooting ? 'Booting Sandbox...' : isRunning ? 'Running...' : '▶ Run Code'}
-        </button>
+        {bootError ? (
+          <span className="text-[11px] text-red-600">⚠ Sandbox unavailable</span>
+        ) : (
+          <button
+            onClick={handleRun}
+            disabled={isRunning || isBooting}
+            className="px-3 py-1 bg-accent-500 text-white text-xs font-medium rounded hover:bg-accent-600 disabled:opacity-50 transition"
+          >
+            {isBooting ? 'Booting...' : isRunning ? 'Running...' : '▶ Run'}
+          </button>
+        )}
       </div>
 
+      {/* Code editor */}
       <textarea
         value={code}
         onChange={(e) => setCode(e.target.value)}
-        className="w-full p-3 font-mono text-sm text-stone-800 bg-stone-900 text-stone-100 focus:outline-none resize-none h-40"
+        className="w-full p-4 font-mono text-sm bg-stone-950 text-emerald-300 focus:outline-none resize-none h-48 leading-relaxed"
         spellCheck={false}
       />
 
+      {/* Boot error */}
+      {bootError && (
+        <div className="px-3 py-2 bg-red-50 border-t border-red-200 text-xs text-red-700">
+          ⚠ {bootError}
+        </div>
+      )}
+
+      {/* Output */}
       {output && (
-        <div className="p-3 bg-black text-green-400 font-mono text-xs whitespace-pre-wrap max-h-40 overflow-y-auto border-t border-stone-700">
+        <div className="p-3 bg-black text-emerald-400 font-mono text-xs whitespace-pre-wrap max-h-40 overflow-y-auto border-t border-stone-700">
           {output}
         </div>
       )}
