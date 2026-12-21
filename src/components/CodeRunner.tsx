@@ -7,60 +7,90 @@ interface CodeRunnerProps {
   initialCode: string;
 }
 
+// Module-level singleton — only ONE boot ever happens per page
+let containerPromise: Promise<WebContainer> | null = null;
+
+function getContainer(): Promise<WebContainer> {
+  if (!containerPromise) {
+    containerPromise = WebContainer.boot().catch((err) => {
+      console.error('[CodeRunner] WebContainer boot failed:', err);
+      containerPromise = null; // allow retry on next call
+      throw err;
+    });
+  }
+  return containerPromise;
+}
+
 export default function CodeRunner({ initialCode }: CodeRunnerProps) {
   const [code, setCode] = useState(initialCode);
   const [output, setOutput] = useState('');
   const [isRunning, setIsRunning] = useState(false);
   const [isBooting, setIsBooting] = useState(true);
-  const containerRef = useRef<WebContainer | null>(null);
-  const terminalRef = useRef<any>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
 
-  // Boot WebContainer once on mount
   useEffect(() => {
-    let mounted = true;
-    async function boot() {
-      try {
-        const container = await WebContainer.boot();
-        if (!mounted) return;
-        containerRef.current = container;
-        setIsBooting(false);
-      } catch (err) {
-        console.error('Failed to boot WebContainer:', err);
-        setOutput('Failed to initialize sandbox. Please refresh.');
-      }
-    }
-    boot();
-    return () => { mounted = false; };
+    mountedRef.current = true;
+    getContainer()
+      .then(() => {
+        if (mountedRef.current) setIsBooting(false);
+      })
+      .catch((err) => {
+        if (mountedRef.current) {
+          setIsBooting(false);
+          setBootError(String(err?.message || err));
+        }
+      });
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   const handleRun = async () => {
-    if (!containerRef.current || isRunning) return;
+    if (isRunning || isBooting || bootError) return;
     setIsRunning(true);
     setOutput('Running...\n');
 
     try {
-      // 1. Write the file
-      await containerRef.current.fs.writeFile('index.js', code);
+      const container = await getContainer();
+      await container.fs.writeFile('index.js', code);
+      const process = await container.spawn('node', ['index.js']);
 
-      // 2. Spawn the process
-      const process = await containerRef.current.spawn('node', ['index.js']);
+      process.output.pipeTo(
+        new WritableStream({
+          write(data) {
+            if (mountedRef.current) {
+              setOutput((prev) => prev + data);
+            }
+          },
+        })
+      );
 
-      // 3. Stream output
-      process.output.pipeTo(new WritableStream({
-        write(data) {
-          setOutput((prev) => prev + data);
-        },
-      }));
-
-      // 4. Wait for exit
       const exitCode = await process.exit;
-      setOutput((prev) => prev + `\n[Process exited with code ${exitCode}]`);
-    } catch (err) {
-      setOutput((prev) => prev + `\nError: ${err}`);
+      if (mountedRef.current) {
+        setOutput((prev) => prev + `\n[Process exited with code ${exitCode}]`);
+      }
+    } catch (err: any) {
+      if (mountedRef.current) {
+        setOutput((prev) => prev + `\nError: ${err?.message || err}`);
+      }
     } finally {
-      setIsRunning(false);
+      if (mountedRef.current) setIsRunning(false);
     }
   };
+
+  if (bootError) {
+    return (
+      <div className="my-4 border border-stone-200 rounded-xl overflow-hidden bg-white shadow-sm not-prose">
+        <div className="px-3 py-2 bg-stone-50 border-b border-stone-200">
+          <span className="text-xs font-semibold text-stone-600">JavaScript / Node.js</span>
+        </div>
+        <div className="p-3 text-xs text-red-600 bg-red-50">
+          ⚠ Code execution unavailable: {bootError}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="my-4 border border-stone-200 rounded-xl overflow-hidden bg-white shadow-sm not-prose">
@@ -74,7 +104,7 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
           {isBooting ? 'Booting Sandbox...' : isRunning ? 'Running...' : '▶ Run Code'}
         </button>
       </div>
-      
+
       <textarea
         value={code}
         onChange={(e) => setCode(e.target.value)}
