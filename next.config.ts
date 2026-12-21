@@ -1,9 +1,19 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+        ],
+      },
+    ];
+  },
   webpack: (config, { isServer, webpack: webpackInstance }) => {
     if (!isServer) {
-      // 1. Strip the `node:` prefix so fallbacks apply to node:fs, node:https, etc.
       config.plugins.push(
         new webpackInstance.NormalModuleReplacementPlugin(
           /^node:(.*)$/,
@@ -12,8 +22,6 @@ const nextConfig: NextConfig = {
           }
         )
       );
-
-      // 2. Now the fallbacks will match the stripped names
       config.resolve.fallback = {
         ...config.resolve.fallback,
         fs: false,
