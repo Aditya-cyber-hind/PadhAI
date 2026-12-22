@@ -187,12 +187,36 @@ Code execution takes place within the WebContainers environment rather than bein
 
 This feature makes it easier for students to experiment with code, understand programming examples, and learn through practical interaction.
 
-### 4.5 Features Currently in Development
+### 4.5 Progressive Web App (PWA) Support
 
-- **Source Selection:** Checkboxes in the Quiz, Flashcards, and Slideshow modals to filter which notebook sources are used during generation.
-- **PWA Support:** Installable Progressive Web App functionality using a web app manifest and service worker.
+**Development date:** December 22, 2026
 
-### 4.6 Planned Features
+**Key files added/updated:**
+- `src/app/manifest.ts` — Web app manifest with standalone display, stone-50 background, and amber theme color.
+- `public/sw.js` — Lightweight service worker for install prompt eligibility.
+- `src/app/layout.tsx` — Manifest link, Apple Web App metadata, viewport config, service worker registration.
+- `src/app/api/avatar/route.ts` — Same-origin avatar proxy to bypass COEP restrictions.
+
+**What it does:**
+
+PadhAI can now be installed as a Progressive Web App on desktop and mobile. When installed, it runs in its own window without browser chrome, appears in the system app launcher or mobile home screen, and uses a stone-50 title bar that blends seamlessly into the app interface.
+
+**Implementation notes:**
+- `themeColor` is set to `#fafaf9` (matching the app's primary background) so the installed window's title bar blends into the UI. This replaces the default amber accent, which looked jarring on desktop.
+- The service worker registers on page load and skips caching `/api/*` paths to keep responses fresh.
+- Google profile avatars are proxied through `/api/avatar` because the COEP headers required by WebContainers block direct cross-origin image loads. The proxy only allows `lh3`–`lh7.googleusercontent.com` hosts, forwards no credentials, and caches responses for 1 hour.
+
+**How to test:**
+1. Open `padh-aiaditya.vercel.app` in Chrome
+2. Click the install icon in the address bar → "Install PadhAI"
+3. The app opens in a standalone window with the stone-50 title bar
+4. On mobile: "Add to Home Screen" via the browser menu
+
+### 4.6 Features Currently in Development
+
+- **Source Selection:** Checkboxes in Quiz, Flashcards, and Slideshow modals to filter which sources are used during generation.
+
+### 4.7 Planned Features
 
 - **Voice-First Study Mode:** Speech-based interaction using the Web Speech API.
 
