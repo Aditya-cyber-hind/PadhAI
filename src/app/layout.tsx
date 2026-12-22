@@ -92,18 +92,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#f59e0b',
+  themeColor: '#fafaf9', // Matches your stone-50 background
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
 };
 
-/**
- * Inline script that runs before React hydrates. Reads saved
- * preferences from localStorage and sets `data-theme` and
- * `data-reading` on <html> so the page never flashes the wrong
- * theme or reading font on load.
- */
 const preferencesInitScript = `
 (function() {
   try {
@@ -129,9 +123,6 @@ const preferencesInitScript = `
 })();
 `;
 
-/**
- * Service worker registration — enables PWA install prompt.
- */
 const serviceWorkerScript = `
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
