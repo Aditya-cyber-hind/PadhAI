@@ -61,7 +61,7 @@ export default function UserMenu({ userName, userEmail, userImage }: Props) {
       >
         {userImage ? (
           <img
-            src={userImage}
+            src={`/api/avatar?url=${encodeURIComponent(userImage)}`}
             alt={userName}
             className="w-8 h-8 rounded-full border border-stone-200"
           />
