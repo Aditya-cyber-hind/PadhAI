@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { WebContainer } from '@webcontainer/api';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 interface CodeRunnerProps {
   initialCode: string;
@@ -26,13 +28,14 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
   const [isRunning, setIsRunning] = useState(false);
   const [isBooting, setIsBooting] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
     const t = setTimeout(() => {
       if (mountedRef.current && isBooting) {
-        setBootError('Boot timed out. Your browser may not support WebContainers.');
+        setBootError('Boot timed out.');
         setIsBooting(false);
       }
     }, 15000);
@@ -56,13 +59,12 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
       mountedRef.current = false;
       clearTimeout(t);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleRun = async () => {
     if (isRunning || isBooting || bootError) return;
     setIsRunning(true);
-    setOutput('Running...\n');
+    setOutput('');
 
     try {
       const container = await getContainer();
@@ -73,7 +75,9 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
         new WritableStream({
           write(data) {
             if (mountedRef.current) {
-              setOutput((prev) => prev + data);
+              // Strip ANSI codes
+              const clean = data.replace(/\x1b\[[0-9;]*m/g, '');
+              setOutput((prev) => prev + clean);
             }
           },
         })
@@ -85,7 +89,7 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
       }
     } catch (err: any) {
       if (mountedRef.current) {
-        setOutput((prev) => prev + `\nError: ${err?.message || err}`);
+        setOutput((prev) => prev + `Error: ${err?.message || err}`);
       }
     } finally {
       if (mountedRef.current) setIsRunning(false);
@@ -93,42 +97,60 @@ export default function CodeRunner({ initialCode }: CodeRunnerProps) {
   };
 
   return (
-    <div className="my-4 border border-stone-200 rounded-xl overflow-hidden bg-white shadow-sm not-prose">
+    <div className="my-4 border border-stone-200 rounded-xl overflow-hidden bg-stone-900 shadow-sm not-prose">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 bg-stone-50 border-b border-stone-200">
-        <span className="text-xs font-semibold text-stone-600">JavaScript / Node.js</span>
-        {bootError ? (
-          <span className="text-[11px] text-red-600">⚠ Sandbox unavailable</span>
-        ) : (
+      <div className="flex items-center justify-between px-3 py-2 bg-stone-800 border-b border-stone-700">
+        <span className="text-xs font-semibold text-stone-300">JavaScript / Node.js</span>
+        <div className="flex items-center gap-2">
           <button
-            onClick={handleRun}
-            disabled={isRunning || isBooting}
-            className="px-3 py-1 bg-accent-500 text-white text-xs font-medium rounded hover:bg-accent-600 disabled:opacity-50 transition"
+            onClick={() => setIsEditing((v) => !v)}
+            className="px-2 py-1 text-[11px] text-stone-400 hover:text-white transition"
           >
-            {isBooting ? 'Booting...' : isRunning ? 'Running...' : '▶ Run'}
+            {isEditing ? 'Done' : 'Edit'}
           </button>
-        )}
+          {bootError ? (
+            <span className="text-[11px] text-red-400">⚠ Sandbox unavailable</span>
+          ) : (
+            <button
+              onClick={handleRun}
+              disabled={isRunning || isBooting}
+              className="px-3 py-1 bg-accent-500 text-white text-xs font-medium rounded hover:bg-accent-600 disabled:opacity-50 transition"
+            >
+              {isBooting ? 'Booting...' : isRunning ? 'Running...' : '▶ Run'}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Code editor */}
-      <textarea
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        className="w-full p-4 font-mono text-sm bg-stone-950 text-emerald-300 focus:outline-none resize-none h-48 leading-relaxed"
-        spellCheck={false}
-      />
+      {/* Code display - syntax highlighted */}
+      {isEditing ? (
+        <textarea
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className="w-full p-4 font-mono text-sm bg-stone-950 text-stone-100 focus:outline-none resize-none h-48 leading-relaxed"
+          spellCheck={false}
+        />
+      ) : (
+        <SyntaxHighlighter
+          language="javascript"
+          style={vscDarkPlus}
+          customStyle={{ margin: 0, padding: '1rem', background: '#0C0A09', fontSize: '0.875rem' }}
+        >
+          {code}
+        </SyntaxHighlighter>
+      )}
 
-      {/* Boot error */}
-      {bootError && (
-        <div className="px-3 py-2 bg-red-50 border-t border-red-200 text-xs text-red-700">
-          ⚠ {bootError}
+      {/* Matrix terminal output */}
+      {output && (
+        <div className="p-4 bg-black border-t border-stone-700 font-mono text-sm text-emerald-400 whitespace-pre-wrap max-h-56 overflow-y-auto leading-relaxed">
+          <div className="text-emerald-500 mb-1 text-xs">$ node index.js</div>
+          {output}
         </div>
       )}
 
-      {/* Output */}
-      {output && (
-        <div className="p-3 bg-black text-emerald-400 font-mono text-xs whitespace-pre-wrap max-h-40 overflow-y-auto border-t border-stone-700">
-          {output}
+      {bootError && (
+        <div className="px-3 py-2 bg-red-950 border-t border-red-800 text-xs text-red-400">
+          ⚠ {bootError}
         </div>
       )}
     </div>
