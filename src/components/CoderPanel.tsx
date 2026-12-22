@@ -907,6 +907,7 @@ function CodeCard({
   const [copied, setCopied] = useState(false);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
+  const [showRunner, setShowRunner] = useState(false);
 
   useEffect(() => {
     try {
@@ -976,6 +977,21 @@ function CodeCard({
         >
           #
         </button>
+
+        {['javascript', 'js', 'typescript', 'ts', 'node'].includes(block.language.toLowerCase()) && (
+          <button
+            onClick={() => setShowRunner((v) => !v)}
+            className={`text-[10px] px-2 py-1 my-0.5 mx-0.5 rounded transition flex-shrink-0 flex items-center gap-1 ${
+              showRunner
+                ? 'text-white bg-accent-500 hover:bg-accent-600'
+                : 'text-stone-500 hover:text-accent-600 hover:bg-white'
+            }`}
+            title={showRunner ? 'Hide code runner' : 'Run this code'}
+          >
+            ▶ {showRunner ? 'Hide' : 'Run'}
+          </button>
+        )}
+
 
         <button
           onClick={handleCopy}
@@ -1049,6 +1065,12 @@ function CodeCard({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {showRunner && ['javascript', 'js', 'typescript', 'ts', 'node'].includes(block.language.toLowerCase()) && (
+        <div className="border-t border-stone-200">
+          <CodeRunner initialCode={block.code} />
+        </div>
+      )}
 
       {/* Action buttons (icon + label pills) */}
       <div className="flex flex-wrap gap-1.5 px-3 py-2 bg-stone-50 border-t border-stone-200">
