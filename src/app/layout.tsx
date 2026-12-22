@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, Fraunces, JetBrains_Mono, Nunito } from 'next/font/google';
 import './globals.css';
 import { NeonAuthUIProvider } from '@neondatabase/auth-ui';
@@ -83,6 +83,19 @@ export const metadata: Metadata = {
   icons: {
     icon: '/icon.svg',
   },
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'PadhAI',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#f59e0b',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 /**
@@ -116,6 +129,19 @@ const preferencesInitScript = `
 })();
 `;
 
+/**
+ * Service worker registration — enables PWA install prompt.
+ */
+const serviceWorkerScript = `
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('/sw.js').catch(function(err) {
+      console.log('SW registration failed:', err);
+    });
+  });
+}
+`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -138,6 +164,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </NeonAuthUIProvider>
         </PreferencesProvider>
+        <script dangerouslySetInnerHTML={{ __html: serviceWorkerScript }} />
       </body>
     </html>
   );
