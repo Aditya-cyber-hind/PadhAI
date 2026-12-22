@@ -930,6 +930,7 @@ function CodeCard({
   const charCount = block.code.length;
   const emoji = getEmoji(block.language);
   const displayName = block.filename || `untitled.${block.language}`;
+  console.log('[CodeCard]', JSON.stringify(block.language), block.filename);
 
   const handleCopy = async () => {
     try {
