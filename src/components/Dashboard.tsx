@@ -210,6 +210,8 @@ export default function Dashboard({
 
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
 
   const firstName = userName.split(' ')[0] || 'there';
   const greeting = getGreeting();
@@ -624,6 +626,7 @@ export default function Dashboard({
                   <FolderCard
                     key={f.id}
                     folder={f}
+                    isDropTarget={dragOverFolder === f.id}
                     onOpen={() => {
                       setOpenFolderId(f.id);
                       setSearch('');
@@ -634,6 +637,14 @@ export default function Dashboard({
                       setRenameError('');
                     }}
                     onDelete={() => setDeleteFolderTarget(f)}
+                    onDropNotebook={(notebookId) => {
+                      onMove?.(notebookId, f.id);
+                      setDragOverFolder(null);
+                    }}
+                    onDragEnter={() => setDragOverFolder(f.id)}
+                    onDragLeave={() => {
+                      setDragOverFolder((prev) => (prev === f.id ? null : prev));
+                    }}
                   />
                 ))}
 
@@ -649,6 +660,12 @@ export default function Dashboard({
                   onMove={onMove ? handleMoveClick : undefined}
                   isRegenerating={regeneratingId === nb.id}
                   emojiFor={emojiFor}
+                  isDragging={draggingId === nb.id}
+                  onDragStart={() => setDraggingId(nb.id)}
+                  onDragEnd={() => {
+                    setDraggingId(null);
+                    setDragOverFolder(null);
+                  }}
                 />
               ))}
 
@@ -1028,21 +1045,69 @@ function FolderIconShell({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
 
 function FolderCard({
   folder,
+  isDropTarget,
   onOpen,
   onRename,
   onDelete,
+  onDropNotebook,
+  onDragEnter,
+  onDragLeave,
 }: {
   folder: FolderItem;
+  isDropTarget?: boolean;
   onOpen: () => void;
   onRename: () => void;
   onDelete: () => void;
+  onDropNotebook?: (notebookId: string) => void;
+  onDragEnter?: () => void;
+  onDragLeave?: () => void;
 }) {
+  const [isOver, setIsOver] = useState(false);
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!onDropNotebook) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!isOver) {
+      setIsOver(true);
+      onDragEnter?.();
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = e.clientX;
+    const y = e.clientY;
+    if (x <= rect.left || x >= rect.right || y <= rect.top || y >= rect.bottom) {
+      setIsOver(false);
+      onDragLeave?.();
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsOver(false);
+    const notebookId = e.dataTransfer.getData('text/plain');
+    if (notebookId && onDropNotebook) {
+      onDropNotebook(notebookId);
+    }
+  };
+
+  const active = isDropTarget || isOver;
+
   return (
     <CardSpotlight className="rounded-lg sm:rounded-xl">
       <motion.div
         variants={cardItem}
         onClick={onOpen}
-        className="group relative h-full aspect-[4/3] sm:aspect-[16/11] rounded-lg sm:rounded-xl border border-amber-200/70 overflow-hidden cursor-pointer hover:border-amber-400 hover:shadow-lg hover:-translate-y-0.5 transition-all bg-gradient-to-br from-amber-50/70 via-white to-white"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`group relative h-full aspect-[4/3] sm:aspect-[16/11] rounded-lg sm:rounded-xl border overflow-hidden cursor-pointer transition-all bg-gradient-to-br from-amber-50/70 via-white to-white ${
+          active
+            ? 'border-amber-500 ring-2 ring-amber-400 shadow-lg scale-[1.02] -translate-y-0.5'
+            : 'border-amber-200/70 hover:border-amber-400 hover:shadow-lg hover:-translate-y-0.5'
+        }`}
       >
         <div className="absolute inset-0 bg-gradient-to-br from-amber-100/0 via-transparent to-amber-100/0 group-hover:from-amber-100/40 group-hover:to-transparent transition-all duration-300 pointer-events-none" />
 
@@ -1061,6 +1126,14 @@ function FolderCard({
             notebook{folder.notebook_count === 1 ? '' : 's'}
           </p>
         </div>
+
+        {active && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="px-3 py-1.5 rounded-full bg-amber-500 text-white text-xs font-semibold shadow-lg">
+              Drop here
+            </div>
+          </div>
+        )}
 
         <motion.div
           variants={actionStagger}
@@ -1422,6 +1495,9 @@ function GridCard({
   onMove,
   isRegenerating,
   emojiFor,
+  isDragging,
+  onDragStart,
+  onDragEnd,
 }: {
   nb: Notebook;
   onOpen: (id: string) => void;
@@ -1430,128 +1506,154 @@ function GridCard({
   onMove?: (nb: Notebook, e: React.MouseEvent) => void;
   isRegenerating: boolean;
   emojiFor: (nb: Notebook) => string;
+  isDragging?: boolean;
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
 }) {
   const color = colorFor(nb.name);
   const { hasCover, coverUrl, onError } = useCoverFallback(nb.cover_image_url);
+
+  const handleDragStart = (e: React.DragEvent) => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', nb.id);
+    onDragStart?.();
+  };
 
   return (
     <CardSpotlight className="rounded-lg sm:rounded-xl">
       <motion.div
         variants={cardItem}
-        onClick={() => onOpen(nb.id)}
-        className="group relative h-full aspect-[4/3] sm:aspect-[16/11] rounded-lg sm:rounded-xl border border-stone-200 overflow-hidden cursor-pointer hover:border-accent-300 hover:shadow-lg hover:-translate-y-0.5 transition-all"
+        className={isDragging ? 'opacity-40 scale-95 transition-all' : ''}
       >
-        {hasCover ? (
-          <>
-            <img
-              src={coverUrl!}
-              alt=""
-              onError={onError}
-              className="absolute inset-0 w-full h-full object-cover"
-              loading="lazy"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-transparent" />
-            <div className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-base shadow-sm">
-              {emojiFor(nb)}
-            </div>
-            <div className="absolute inset-0 flex flex-col justify-end p-3 sm:p-4">
-              <h3
-                className="font-semibold text-xs sm:text-base text-white truncate drop-shadow-md pr-12 sm:pr-16"
-                title={nb.name}
-              >
-                {nb.name}
-              </h3>
-              <p className="text-[10px] sm:text-xs text-white/70 mt-0.5 sm:mt-1">
-                {formatRelativeDate(nb.updated_at)}
-              </p>
-              {nb.message_count !== undefined && nb.message_count > 0 && (
-                <p className="hidden sm:block text-xs text-white/70 mt-1">
-                  💬 {nb.message_count}
-                </p>
-              )}
-            </div>
-          </>
-        ) : (
-          <div className={`absolute inset-0 ${color.bg} border border-transparent`}>
-            <div className="absolute inset-0 bg-gradient-to-br from-accent-50/0 via-transparent to-accent-50/0 group-hover:from-accent-50/60 group-hover:to-transparent transition-all duration-300 pointer-events-none" />
-            <div className="relative h-full p-3 sm:p-5 flex flex-col">
-              <div
-                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full ${color.accent} flex items-center justify-center text-white text-base sm:text-lg shadow-sm mb-2 sm:mb-3`}
-              >
+        <div
+          draggable
+          onDragStart={handleDragStart}
+          onDragEnd={onDragEnd}
+          onClick={() => onOpen(nb.id)}
+          className="group relative h-full aspect-[4/3] sm:aspect-[16/11] rounded-lg sm:rounded-xl border border-stone-200 overflow-hidden cursor-grab active:cursor-grabbing hover:border-accent-300 hover:shadow-lg hover:-translate-y-0.5 transition-all"
+        >
+          {hasCover ? (
+            <>
+              <img
+                src={coverUrl!}
+                alt=""
+                onError={onError}
+                className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                loading="lazy"
+                draggable={false}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-transparent" />
+              <div className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-base shadow-sm">
                 {emojiFor(nb)}
               </div>
-              <h3
-                className="font-semibold text-xs sm:text-base text-stone-900 truncate pr-12 sm:pr-16"
-                title={nb.name}
-              >
-                {nb.name}
-              </h3>
-              <p className="text-[10px] sm:text-xs text-stone-400 mt-0.5 sm:mt-1">
-                {formatRelativeDate(nb.updated_at)}
-              </p>
-              {nb.message_count !== undefined && nb.message_count > 0 && (
-                <p className="hidden sm:block text-xs text-stone-500 mt-2">
-                  💬 {nb.message_count}
+              <div className="absolute inset-0 flex flex-col justify-end p-3 sm:p-4">
+                <h3
+                  className="font-semibold text-xs sm:text-base text-white truncate drop-shadow-md pr-12 sm:pr-16"
+                  title={nb.name}
+                >
+                  {nb.name}
+                </h3>
+                <p className="text-[10px] sm:text-xs text-white/70 mt-0.5 sm:mt-1">
+                  {formatRelativeDate(nb.updated_at)}
                 </p>
-              )}
+                {nb.message_count !== undefined && nb.message_count > 0 && (
+                  <p className="hidden sm:block text-xs text-white/70 mt-1">
+                    💬 {nb.message_count}
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className={`absolute inset-0 ${color.bg} border border-transparent`}>
+              <div className="absolute inset-0 bg-gradient-to-br from-accent-50/0 via-transparent to-accent-50/0 group-hover:from-accent-50/60 group-hover:to-transparent transition-all duration-300 pointer-events-none" />
+              <div className="relative h-full p-3 sm:p-5 flex flex-col">
+                <div
+                  className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full ${color.accent} flex items-center justify-center text-white text-base sm:text-lg shadow-sm mb-2 sm:mb-3`}
+                >
+                  {emojiFor(nb)}
+                </div>
+                <h3
+                  className="font-semibold text-xs sm:text-base text-stone-900 truncate pr-12 sm:pr-16"
+                  title={nb.name}
+                >
+                  {nb.name}
+                </h3>
+                <p className="text-[10px] sm:text-xs text-stone-400 mt-0.5 sm:mt-1">
+                  {formatRelativeDate(nb.updated_at)}
+                </p>
+                {nb.message_count !== undefined && nb.message_count > 0 && (
+                  <p className="hidden sm:block text-xs text-stone-500 mt-2">
+                    💬 {nb.message_count}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <motion.div
-          variants={actionStagger}
-          initial="hidden"
-          whileHover="visible"
-          className="absolute top-0 right-0 flex items-center gap-1
-                     opacity-100
-                     [@media(hover:hover)]:opacity-0
-                     [@media(hover:hover)]:group-hover:opacity-100
-                     transition z-10"
-        >
-          {onMove && (
-            <motion.button
-              variants={actionChild}
-              onClick={(e) => onMove(nb, e)}
-              className={
-                hasCover
-                  ? 'p-1.5 text-white/70 hover:text-white disabled:opacity-40 rounded-lg hover:bg-white/15 transition'
-                  : 'p-1.5 text-stone-400 hover:text-accent-600 disabled:opacity-40 rounded-lg hover:bg-white transition'
-              }
-              title="Move to folder"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" />
-              </svg>
-            </motion.button>
-          )}
-          {onRegenerateEmoji && (
-            <motion.button
-              variants={actionChild}
-              onClick={(e) => onRegenerateEmoji(nb, e)}
-              disabled={isRegenerating}
-              className={
-                hasCover
-                  ? 'p-1.5 text-white/70 hover:text-white disabled:opacity-40 rounded-lg hover:bg-white/15 transition'
-                  : 'p-1.5 text-stone-400 hover:text-accent-600 disabled:opacity-40 rounded-lg hover:bg-white transition'
-              }
-              title="Regenerate emoji"
-            >
-              {isRegenerating ? '⏳' : '🎲'}
-            </motion.button>
-          )}
-          <motion.button
-            variants={actionChild}
-            onClick={(e) => onDelete(nb, e)}
-            className={
-              hasCover
-                ? 'p-1.5 text-white/70 hover:text-white disabled:opacity-40 rounded-lg hover:bg-white/15 transition'
-                : 'p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-white transition'
-            }
-            title="Delete notebook"
+          <motion.div
+            variants={actionStagger}
+            initial="hidden"
+            whileHover="visible"
+            className="absolute top-0 right-0 flex items-center gap-1
+                       opacity-100
+                       [@media(hover:hover)]:opacity-0
+                       [@media(hover:hover)]:group-hover:opacity-100
+                       transition z-10"
           >
-            🗑️
-          </motion.button>
-        </motion.div>
+            {onMove && (
+              <motion.button
+                variants={actionChild}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMove(nb, e);
+                }}
+                className={
+                  hasCover
+                    ? 'p-1.5 text-white/70 hover:text-white disabled:opacity-40 rounded-lg hover:bg-white/15 transition'
+                    : 'p-1.5 text-stone-400 hover:text-accent-600 disabled:opacity-40 rounded-lg hover:bg-white transition'
+                }
+                title="Move to folder"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" />
+                </svg>
+              </motion.button>
+            )}
+            {onRegenerateEmoji && (
+              <motion.button
+                variants={actionChild}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRegenerateEmoji(nb, e);
+                }}
+                disabled={isRegenerating}
+                className={
+                  hasCover
+                    ? 'p-1.5 text-white/70 hover:text-white disabled:opacity-40 rounded-lg hover:bg-white/15 transition'
+                    : 'p-1.5 text-stone-400 hover:text-accent-600 disabled:opacity-40 rounded-lg hover:bg-white transition'
+                }
+                title="Regenerate emoji"
+              >
+                {isRegenerating ? '⏳' : '🎲'}
+              </motion.button>
+            )}
+            <motion.button
+              variants={actionChild}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(nb, e);
+              }}
+              className={
+                hasCover
+                  ? 'p-1.5 text-white/70 hover:text-white disabled:opacity-40 rounded-lg hover:bg-white/15 transition'
+                  : 'p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-white transition'
+              }
+              title="Delete notebook"
+            >
+              🗑️
+            </motion.button>
+          </motion.div>
+        </div>
       </motion.div>
     </CardSpotlight>
   );
