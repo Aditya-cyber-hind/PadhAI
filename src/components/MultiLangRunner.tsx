@@ -1,8 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 interface Props {
   code: string;
@@ -35,8 +33,6 @@ export default function MultiLangRunner({ code, language, filename }: Props) {
   const [output, setOutput] = useState('');
   const [error, setError] = useState('');
   const [isRunning, setIsRunning] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editedCode, setEditedCode] = useState(code);
 
   const langKey = language.toLowerCase();
   const displayLang = LANG_DISPLAY[langKey] || language;
@@ -52,7 +48,7 @@ export default function MultiLangRunner({ code, language, filename }: Props) {
       const res = await fetch('/api/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: editedCode, language: langKey }),
+        body: JSON.stringify({ code, language: langKey }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -72,47 +68,21 @@ export default function MultiLangRunner({ code, language, filename }: Props) {
   };
 
   return (
-    <div className="my-4 border border-stone-200 rounded-xl overflow-hidden bg-stone-900 shadow-sm not-prose">
+    <div className="border border-stone-200 rounded-xl overflow-hidden bg-stone-900 shadow-sm not-prose">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 bg-stone-800 border-b border-stone-700">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-mono text-stone-300 truncate">{displayName}</span>
           <span className="text-[10px] text-stone-500">· {displayLang}</span>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsEditing((v) => !v)}
-            className="px-2 py-1 text-[11px] text-stone-400 hover:text-white transition"
-          >
-            {isEditing ? 'Done' : 'Edit'}
-          </button>
-          <button
-            onClick={handleRun}
-            disabled={isRunning}
-            className="px-3 py-1 bg-accent-500 text-white text-xs font-medium rounded hover:bg-accent-600 disabled:opacity-50 transition"
-          >
-            {isRunning ? 'Running...' : '▶ Run'}
-          </button>
-        </div>
-      </div>
-
-      {/* Code */}
-      {isEditing ? (
-        <textarea
-          value={editedCode}
-          onChange={(e) => setEditedCode(e.target.value)}
-          className="w-full p-4 font-mono text-sm bg-stone-950 text-stone-100 focus:outline-none resize-none h-48 leading-relaxed"
-          spellCheck={false}
-        />
-      ) : (
-        <SyntaxHighlighter
-          language={langKey}
-          style={oneDark}
-          customStyle={{ margin: 0, padding: '1rem', background: '#0C0A09', fontSize: '0.875rem' }}
+        <button
+          onClick={handleRun}
+          disabled={isRunning}
+          className="px-3 py-1 bg-accent-500 text-white text-xs font-medium rounded hover:bg-accent-600 disabled:opacity-50 transition"
         >
-          {editedCode}
-        </SyntaxHighlighter>
-      )}
+          {isRunning ? 'Running...' : '▶ Run'}
+        </button>
+      </div>
 
       {/* Output */}
       {(output || error) && (
