@@ -11,6 +11,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import ConfirmModal from './ConfirmModal';
 import CodeRunner from './CodeRunner';
+import MultiLangRunner from './MultiLangRunner';
 
 interface Props {
   notebookId: string;
@@ -979,7 +980,7 @@ function CodeCard({
           #
         </button>
 
-        {['javascript', 'js', 'typescript', 'ts', 'node'].includes(block.language.toLowerCase()) && (
+        {!['chart', 'json', 'text', 'plaintext', 'markdown', 'md'].includes(block.language.toLowerCase()) && (
           <button
             onClick={() => setShowRunner((v) => !v)}
             className={`text-[10px] px-2 py-1 my-0.5 mx-0.5 rounded transition flex-shrink-0 flex items-center gap-1 ${
@@ -992,7 +993,6 @@ function CodeCard({
             ▶ {showRunner ? 'Hide' : 'Run'}
           </button>
         )}
-
 
         <button
           onClick={handleCopy}
@@ -1067,9 +1067,13 @@ function CodeCard({
         )}
       </AnimatePresence>
 
-      {showRunner && ['javascript', 'js', 'typescript', 'ts', 'node'].includes(block.language.toLowerCase()) && (
+      {showRunner && !['chart', 'json', 'text', 'plaintext', 'markdown', 'md'].includes(block.language.toLowerCase()) && (
         <div className="border-t border-stone-200">
-          <CodeRunner initialCode={block.code} />
+          {['javascript', 'js', 'typescript', 'ts', 'node'].includes(block.language.toLowerCase()) ? (
+            <CodeRunner initialCode={block.code} />
+          ) : (
+            <MultiLangRunner code={block.code} language={block.language} filename={block.filename} />
+          )}
         </div>
       )}
 

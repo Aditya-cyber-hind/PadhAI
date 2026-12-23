@@ -19,6 +19,7 @@ import PanelSkeleton from './PanelSkeleton';
 import ChatChart from './ChatChart';
 import { parseChartPayload } from '@/lib/chat/chart-schema';
 import CodeRunner from './CodeRunner';
+import MultiLangRunner from './MultiLangRunner';
 
 interface Props {
   sources: string;
@@ -533,17 +534,21 @@ export default function ChatPanel({
                                   codeString = String(rawChildren);
                                 }
 
-                                const isRunnable =
-                                  className.includes('language-javascript') ||
-                                  className.includes('language-js') ||
-                                  className.includes('language-node') ||
-                                  className.includes('language-typescript') ||
-                                  className.includes('language-ts');
+                                // Extract language from className (e.g. "language-python")
+const langMatch = /language-(\w+)/.exec(className || '');
+const lang = langMatch?.[1]?.toLowerCase() || '';
 
-                                if (isRunnable && codeString.trim()) {
-                                  return <CodeRunner initialCode={codeString.trim()} />;
-                                }
+// JavaScript/TypeScript → WebContainer (fast, no network)
+const isJsRunnable = lang === 'javascript' || lang === 'js' || lang === 'node' || lang === 'typescript' || lang === 'ts';
+if (isJsRunnable && codeString.trim()) {
+  return <CodeRunner initialCode={codeString.trim()} />;
+}
 
+// Everything else → OnlineCompiler.io
+const isMultiLang = lang && !['chart', 'json', 'text', 'plaintext', 'markdown', 'md'].includes(lang);
+if (isMultiLang && codeString.trim()) {
+  return <MultiLangRunner code={codeString.trim()} language={lang} />;
+}
                                 // 3. Default code block
                                 return (
                                   <pre className="not-prose my-3 p-3 rounded-lg bg-stone-900 text-stone-100 text-xs overflow-x-auto">
