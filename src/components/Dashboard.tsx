@@ -473,7 +473,8 @@ export default function Dashboard({
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-10">
         {openFolder ? (
-          <motion.section
+          <>
+            <motion.section
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             className="mb-6 sm:mb-10"
@@ -529,7 +530,30 @@ export default function Dashboard({
                 </p>
               </div>
             </div>
-          </motion.section>
+            </motion.section>
+
+            {/* "Unfiled" drop zone — appears only inside folders */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const notebookId = e.dataTransfer.getData('text/plain');
+                if (notebookId) {
+                  onMove?.(notebookId, null);
+                }
+              }}
+              className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-xl border-2 border-dashed border-stone-300 bg-white/50 hover:border-accent-400 hover:bg-accent-50/40 transition-colors text-center"
+            >
+              <p className="text-xs sm:text-sm text-stone-500">
+                Drag a notebook here to move it back to the root workspace
+              </p>
+            </motion.div>
+          </>
         ) : (
           <section className="mb-6 sm:mb-10">
             <p className="text-xs sm:text-sm text-stone-500 mb-1 sm:mb-2">
