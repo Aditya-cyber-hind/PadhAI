@@ -106,7 +106,6 @@ The following features represent new development undertaken during the official 
 **Development date:** December 19, 2026
 
 **Key files added:**
-
 - `src/app/api/podcast/route.ts` — Source retrieval, script generation, and audio synthesis.
 - `src/components/PodcastPanel.tsx` — Generation controls, audio player, and script viewer.
 - `src/components/FeatureTabs.tsx` — Integration of the dedicated Podcast tab.
@@ -122,12 +121,13 @@ Transforms a student's notebook content into an audio-based learning experience 
 3. **Text-to-Speech:** Sends the generated script to ElevenLabs for audio synthesis using the free-tier Roger voice and `eleven_turbo_v2_5` model.
 4. **Audio Delivery:** Returns the generated script and base64-encoded MP3 to the frontend for inline playback.
 
+**How to test:** Open a notebook with sources → Podcast tab → Generate Podcast → audio plays inline.
+
 ### 4.2 NotebookLM-Style Slideshow Engine
 
 **Development date:** December 19, 2026
 
 **Key files updated:**
-
 - `src/app/api/slideshow/route.ts` — Updated schema and prompt for structured slide layouts.
 - `src/components/SlideshowPanel.tsx` — Added layout renderers and theme-aware text colors.
 
@@ -142,50 +142,46 @@ Replaces the earlier flat-text slideshow approach with a structured, JSON-based 
 
 All four layouts render within the existing three theme frames: Editorial, Bold, and Notion. The slideshow also retains presentation mode and speaker notes.
 
+**How to test:** Slideshow tab → Generate Slideshow → scroll through layouts → click Present for fullscreen.
+
 ### 4.3 PowerPoint (PPTX) Export
 
 **Development date:** December 20, 2026
 
 **Key files added or updated:**
-
 - `src/lib/slideshow/pptx.ts` — PowerPoint export builder using `pptxgenjs`.
 - `src/components/SlideshowPanel.tsx` — Added a Download `.pptx` button to the deck header.
 - `next.config.ts` — Added a Webpack `NormalModuleReplacementPlugin` configuration to handle `node:`-prefixed imports from `pptxgenjs` during browser bundling.
 
 **What it does:**
 
-Allows users to export generated slideshows as editable PowerPoint presentations.
-
-The export system converts supported slide layouts into PowerPoint slides, including:
-
-- Hero metrics.
-- Card grids.
-- Tables.
-- Split visuals.
-- Bulleted lists.
-- Takeaway slides.
+Allows users to export generated slideshows as editable PowerPoint presentations. The export system converts supported slide layouts into PowerPoint slides, including:
+- Hero metrics
+- Card grids
+- Tables
+- Split visuals
+- Bulleted lists
+- Takeaway slides
 
 It uses theme-aware colors corresponding to the in-app Editorial, Bold, and Notion themes. PowerPoint generation runs through the browser-side `pptxgenjs` library, avoiding a separate server round-trip for the export.
+
+**How to test:** Generate a slideshow → click "📥 Download .pptx" → open in PowerPoint, Google Slides, or Keynote.
 
 ### 4.4 Interactive Code Execution with WebContainers
 
 **Development date:** December 21, 2026
 
 **Key files added or updated:**
-
 - `src/components/CodeRunner.tsx` — Browser-based code runner using StackBlitz WebContainers.
 - `src/components/ChatPanel.tsx` — Added a preprocessing handler to detect JavaScript code blocks and render the `CodeRunner` component.
+- `src/components/CoderPanel.tsx` — Added a ▶ Run toggle to `CodeCard` so Coder mode also runs code inline.
 - `next.config.ts` — Added Cross-Origin-Embedder-Policy (COEP) and Cross-Origin-Opener-Policy (COOP) headers required for WebContainer isolation.
 
 **What it does:**
 
-Allows students to execute JavaScript code generated in AI responses directly within the browser.
+Allows students to execute JavaScript code generated in AI responses directly within the browser. When the AI response contains a supported JavaScript code block, a **Run** button appears. Clicking it starts a browser-based Node.js environment through WebContainers and displays the execution output inline.
 
-When the AI response contains a supported JavaScript code block, a **Run** button appears. Clicking it starts a browser-based Node.js environment through WebContainers and displays the execution output inline.
-
-Code execution takes place within the WebContainers environment rather than being sent to a custom application server for execution.
-
-This feature makes it easier for students to experiment with code, understand programming examples, and learn through practical interaction.
+Code execution takes place within the WebContainers environment rather than being sent to a custom application server for execution. This makes it easier for students to experiment with code, understand programming examples, and learn through practical interaction.
 
 ### 4.5 Progressive Web App (PWA) Support
 
@@ -206,27 +202,69 @@ PadhAI can now be installed as a Progressive Web App on desktop and mobile. When
 - The service worker registers on page load and skips caching `/api/*` paths to keep responses fresh.
 - Google profile avatars are proxied through `/api/avatar` because the COEP headers required by WebContainers block direct cross-origin image loads. The proxy only allows `lh3`–`lh7.googleusercontent.com` hosts, forwards no credentials, and caches responses for 1 hour.
 
-**How to test:**
-1. Open `padh-aiaditya.vercel.app` in Chrome
-2. Click the install icon in the address bar → "Install PadhAI"
-3. The app opens in a standalone window with the stone-50 title bar
-4. On mobile: "Add to Home Screen" via the browser menu
+**How to test:** Open the live site in Chrome → click install icon in address bar → "Install PadhAI" → opens in standalone window with stone-50 title bar.
 
-### 4.6 Features Currently in Development
+### 4.6 Multi-Language Code Execution (46 Languages)
 
-- **Source Selection:** Checkboxes in Quiz, Flashcards, and Slideshow modals to filter which sources are used during generation.
+**Development date:** December 23, 2026
 
-### 4.7 Planned Features
+**Key files added/updated:**
+- `src/app/api/run/route.ts` — Server-side proxy to OnlineCompiler.io (46 languages).
+- `src/components/MultiLangRunner.tsx` — Output terminal for non-JS languages.
+- `src/components/CoderPanel.tsx` — Route non-JS code blocks to MultiLangRunner via `/api/run`.
+- `src/components/ChatPanel.tsx` — Same for Chat tab code blocks.
+
+**What it does:**
+
+PadhAI now runs code in 46 languages — Python, C, C++, Java, Go, Rust, Ruby, PHP, Kotlin, Lua, Bash, SQL, Swift, Dart, and more — through the OnlineCompiler.io API.
+
+**Architecture:**
+- JavaScript and TypeScript still run in-browser via WebContainers (no network round-trip, ~500ms).
+- All other languages execute via `/api/run` which proxies to OnlineCompiler.io's sync compiler. The API key stays server-side (never exposed to the browser).
+- Free tier supports 100,000 runs/month.
+
+**How to test:** Ask Coder tab: "Write a C++ program that prints hello world" → click ▶ Run in the code card → click ▶ Run in MultiLangRunner → output appears in the green terminal.
+
+**Verified working languages:** C++, JavaScript, Python, Bash, SQL, Ruby, Rust, Go.
+
+### 4.7 Drag-and-Drop Notebook Organization
+
+**Development date:** December 23, 2026
+
+**Key files updated:**
+- `src/components/Dashboard.tsx` — Made notebook cards draggable, folder cards drop targets, added unfiled drop zone inside folder views.
+
+**What it does:**
+
+Notebooks can now be dragged directly onto folder cards in the dashboard grid. The target folder highlights with an amber ring and a "Drop here" badge during the drag. Releasing the drop moves the notebook into that folder via the existing `/api/folders/move` endpoint.
+
+Additionally, when viewing a folder, an "Unfiled" drop zone appears below the folder header. Dragging a notebook onto it moves the notebook back to the workspace root — allowing bidirectional notebook organization via drag-and-drop.
+
+**UX details:**
+- Dragging card fades to 40% opacity + scales down slightly.
+- Target folder scales up 1.02× and gains an amber ring + glow.
+- Uses HTML5 drag-and-drop (works on desktop; mobile uses the 📁 button as fallback).
+- Unfiled drop zone only appears inside folder views (no need at root).
+- Dragging onto the unfiled zone moves notebook to `folder_id = null`.
+
+### 4.8 Features Currently in Development
+
+- **Source Selection:** Checkboxes in Quiz, Flashcards, and Slideshow modals to filter which notebook sources are used during generation.
+
+### 4.9 Planned Features
 
 - **Voice-First Study Mode:** Speech-based interaction using the Web Speech API.
+
+---
 
 ## 5. Technology and AI Tools
 
 ### 5.1 AI and Language Models
 
-- **Groq:** LLM inference, speech-to-text, and text-to-speech capabilities.
+- **Groq:** LLM inference, speech-to-text (Whisper), and text-to-speech (Orpheus).
 - **Google Gemini:** Language-model fallback.
 - **ElevenLabs:** Text-to-speech synthesis for AI-generated podcast audio.
+- **OnlineCompiler.io:** Multi-language code execution (46 languages).
 - **Claude and Gemini:** AI-assisted debugging, code review, and development support.
 
 ### 5.2 Development and Infrastructure
@@ -240,7 +278,7 @@ PadhAI can now be installed as a Progressive Web App on desktop and mobile. When
 - Tailwind CSS
 - Recharts
 - `pptxgenjs` — PowerPoint generation
-- `@webcontainer/api` — Browser-based code execution
+- `@webcontainer/api` — Browser-based code execution (JS/TS)
 - GitHub Actions
 
 ### 5.3 AI-Assistance Disclosure
