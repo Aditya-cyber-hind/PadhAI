@@ -247,15 +247,32 @@ Additionally, when viewing a folder, an "Unfiled" drop zone appears below the fo
 - Unfiled drop zone only appears inside folder views (no need at root).
 - Dragging onto the unfiled zone moves notebook to `folder_id = null`.
 
-### 4.8 Features Currently in Development
+### 4.8 Voice-First Study Mode
+
+**Development date:** December 24, 2026
+
+**Key files added:**
+- `src/components/VoiceButton.tsx` — Browser-native speech recognition
+- `src/components/SpeakButton.tsx` — Text-to-speech for AI responses
+- `src/components/ChatPanel.tsx` — Integrated mic in input + speak in message actions
+
+**What it does:**
+
+Students can now **speak questions** to PadhAI and **hear answers read aloud** using the browser-native Web Speech API — no API keys, no backend, zero cost.
+
+**How it works:**
+- **Input:** Clicking 🎤 activates `webkitSpeechRecognition`. Spoken text is transcribed and pre-filled into the chat input.
+- **Output:** Clicking 🔊 on any assistant message triggers `window.speechSynthesis`. Markdown is stripped (headings, code blocks, citation markers) so speech sounds natural.
+- **No infrastructure:** Both APIs are browser-native. No keys, no server, no latency from an LLM round-trip.
+
+**Browser support:** Chrome, Edge, Android Chrome (Firefox doesn't support speech recognition; synthesis works everywhere).
+
+**How to test:** Chat tab → click 🎤 → allow mic → speak → Send. Hover any message → click 🔊 Speak.
+
+### 4.9 Features Currently in Development
 
 - **Source Selection:** Checkboxes in Quiz, Flashcards, and Slideshow modals to filter which notebook sources are used during generation.
 
-### 4.9 Planned Features
-
-- **Voice-First Study Mode:** Speech-based interaction using the Web Speech API.
-
----
 
 ## 5. Technology and AI Tools
 
