@@ -19,6 +19,8 @@ import PanelSkeleton from './PanelSkeleton';
 import ChatChart from './ChatChart';
 import { parseChartPayload } from '@/lib/chat/chart-schema';
 import CodeRunner from './CodeRunner';
+import VoiceButton from './VoiceButton';
+import SpeakButton from './SpeakButton';
 import MultiLangRunner from './MultiLangRunner';
 
 interface Props {
@@ -572,6 +574,7 @@ if (isMultiLang && codeString.trim()) {
                             {isCopied ? <CheckIcon /> : <CopyIcon />}
                             <span>{isCopied ? 'Copied' : 'Copy'}</span>
                           </button>
+                          <SpeakButton text={text} />
                           {isLastMessage && (
                             <button onClick={handleRetryLast} className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-accent-600 transition-colors px-1.5 py-0.5 rounded hover:bg-stone-50">
                               <RefreshIcon />
@@ -630,6 +633,13 @@ if (isMultiLang && codeString.trim()) {
 
           <div className="flex items-end gap-1.5 max-w-4xl mx-auto">
             <button type="button" onClick={() => setUseWebSearch((v) => !v)} disabled={isLoading} className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg border text-base transition ${useWebSearch ? 'bg-accent-50 border-accent-300' : 'bg-white border-stone-300 hover:border-accent-300'} disabled:opacity-50 mb-0.5`} title={useWebSearch ? 'Web Search: On' : 'Web Search: Off'}>🌐</button>
+            <VoiceButton
+              onTranscript={(text) => {
+                setInput((prev) => (prev ? `${prev} ${text}` : text));
+                inputRef.current?.focus();
+              }}
+              disabled={isLoading || dailyLimitHit}
+            />
 
             {input.length > 1000 && !isEditingInput ? (
               <div className="flex-1 min-w-0 px-3 py-2.5 border border-stone-200 rounded-lg bg-stone-50 text-sm text-stone-400 italic mb-0.5">Press "Ask" to send the attached document...</div>
