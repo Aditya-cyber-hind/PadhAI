@@ -45,4 +45,5 @@ next-env.d.ts
 .env.local
 .vercel
 .env*
-!.env.example
+!.env.examplecodebase*.txt 
+filelist.txt 
