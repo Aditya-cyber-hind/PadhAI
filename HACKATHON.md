@@ -269,7 +269,35 @@ Students can now **speak questions** to PadhAI and **hear answers read aloud** u
 
 **How to test:** Chat tab → click 🎤 → allow mic → speak → Send. Hover any message → click 🔊 Speak.
 
-### 4.9 Features Currently in Development
+### 4.9 Gamified Learning Suite
+
+**Development date:** December 25, 2026
+
+**Key files added:**
+- `src/components/GameHubPanel.tsx` — Game selector hub
+- `src/components/RapidFirePanel.tsx` — Speed quiz (10 questions, 5s each)
+- `src/components/FlashcardMatchPanel.tsx` — Memory match (6 pairs)
+- `src/components/QuizGamePanel.tsx` — "Shoot the Answer" (floating targets)
+- `src/components/FeatureTabs.tsx` — Added Games tab
+- `src/components/MobileTabs.tsx` — Added Games nav entry
+
+**What it does:**
+
+Turns quiz questions and flashcards into playable mini-games, all reusing the existing `/api/quiz` and `/api/flashcards` endpoints — no new AI prompts, no new dependencies.
+
+Three games:
+
+1. **⚡ Rapid Fire** — 10 questions, 5 seconds each. Speed-based scoring with a streak bonus. Best streak and accuracy tracked at the end.
+2. **🃏 Flashcard Match** — Memory game with 6 term/definition pairs. Flip two cards, match them, clear the board in minimum moves.
+3. **🎯 Shoot the Answer** — 5 rounds, 3 lives. Four answer cards float across the screen; click the correct one before the timer runs out. Wrong answer costs a life.
+
+**Architecture:**
+- One `games` tab in `FeatureTabs.tsx`, matching every other feature panel
+- `GameHubPanel` is a grid of game cards; clicking one mounts the game in place with an "← Back to games" button
+- Each game is a self-contained component that fetches from the existing quiz/flashcard endpoints
+- No new API routes, no new dependencies
+
+### 4.10 Features Currently in Development
 
 - **Source Selection:** Checkboxes in Quiz, Flashcards, and Slideshow modals to filter which notebook sources are used during generation.
 
