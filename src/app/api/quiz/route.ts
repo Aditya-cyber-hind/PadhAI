@@ -31,6 +31,16 @@ const DIFFICULTY_PROMPTS: Record<string, string> = {
   expert: 'synthesis and evaluation questions that connect multiple concepts',
 };
 
+function isJsonValidateError(err: any): boolean {
+  const msg = String(err?.message ?? '');
+  const code = String(err?.code ?? err?.data?.error?.code ?? '');
+  return (
+    code === 'json_validate_failed' ||
+    msg.includes('json_validate_failed') ||
+    msg.includes('Failed to validate JSON')
+  );
+}
+
 export async function GET(req: NextRequest) {
   const { data: session } = await auth.getSession();
   const userId = session?.user?.id;
@@ -141,14 +151,7 @@ export async function POST(req: NextRequest) {
     ? `- The title must clearly signal a retake: e.g. "Focused: ${focusTopics![0]}" or "Retake - ${focusTopics!.join(' & ')}". Max 8 words. No "Quiz:" prefix.`
     : `- The title should be short (max 6 words), descriptive, no quotes, no "Quiz:" prefix.`;
 
-  try {
-    const { object, usage: genUsage } = await generateObject({
-      model: groq(PADHAI_FALLBACK_MODEL),
-      schema: QuizSchema,
-      providerOptions: {
-        groq: { reasoning_effort: 'low' },
-      },
-      prompt: `${customInstructionsBlock}
+  const buildPrompt = () => `${customInstructionsBlock}
 
 Generate a title and exactly ${numQuestions} multiple-choice questions from the following material.
 
@@ -164,8 +167,39 @@ ${topicRules}
 
 --- SOURCE ---
 ${safeSources}
---- END SOURCE ---`,
-    });
+--- END SOURCE ---`;
+
+  try {
+    let result: any;
+    let attempt = 0;
+    while (attempt < 2) {
+      try {
+        result = await generateObject({
+          model: groq(PADHAI_FALLBACK_MODEL),
+          schema: QuizSchema,
+          maxOutputTokens: 2048,
+          providerOptions: {
+            groq: {
+              reasoning_effort: 'low',
+              reasoning_format: 'parsed',
+            },
+          },
+          prompt: buildPrompt(),
+        });
+        break;
+      } catch (err: any) {
+        if (attempt === 0 && isJsonValidateError(err)) {
+          console.warn('[quiz] json_validate_failed — retrying once');
+          attempt++;
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    const object = result.object;
+    const genUsage = result.usage;
 
     const questions = object.questions.slice(0, numQuestions);
 
@@ -189,8 +223,17 @@ ${safeSources}
     }
 
     const full = await getFullQuiz(quizMeta.id, userId);
+
+    // Normalize: expose both `correctIndex` (for QuizPanel) and
+    // `correct_index` (for game panels) at the top level.
+    const normalizedQuestions = questions.map((q: any) => ({
+      ...q,
+      correct_index: q.correctIndex ?? q.correct_index ?? 0,
+    }));
+
     return Response.json({
       quiz: full ?? { ...quizMeta, questions },
+      questions: normalizedQuestions,
     });
   } catch (error: any) {
     const status = error?.statusCode ?? error?.lastError?.statusCode;
