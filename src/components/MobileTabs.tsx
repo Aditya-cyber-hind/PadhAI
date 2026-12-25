@@ -35,6 +35,7 @@ const STUDY_NAV: Array<{ id: MobileTab; short: string; full: string }> = [
   { id: 'slideshow', short: '📊', full: '📊 Slides' },
   { id: 'brainmap', short: '🧠', full: '🧠 Map' },
   { id: 'report', short: '📄', full: '📄 Report' },
+  { id: 'games', short: '🎮', full: '🎮 Games' },
 ];
 
 const CODING_NAV: Array<{ id: MobileTab; short: string; full: string }> = [
@@ -43,6 +44,7 @@ const CODING_NAV: Array<{ id: MobileTab; short: string; full: string }> = [
   { id: 'chat', short: '💬', full: '💬 Chat' },
   { id: 'flashcards', short: '🃏', full: '🃏 Cards' },
   { id: 'brainmap', short: '🧠', full: '🧠 Map' },
+  { id: 'games', short: '🎮', full: '🎮 Games' },
 ];
 
 export default function MobileTabs({

@@ -10,6 +10,7 @@ import BrainMapPanel from './BrainMapPanel';
 import ReportPanel from './ReportPanel';
 import SlideshowPanel from './SlideshowPanel';
 import PodcastPanel from './PodcastPanel';
+import GameHubPanel from './GameHubPanel';
 import NotebookExportButton from './NotebookExportButton';
 import ErrorBoundary from './ErrorBoundary';
 import { tabCrossFade } from '@/lib/motion';
@@ -22,7 +23,8 @@ export type FeatureTab =
   | 'slideshow'
   | 'brainmap'
   | 'report'
-  | 'podcast';
+  | 'podcast'
+  | 'games';
 
 interface Props {
   sources: string;
@@ -48,6 +50,7 @@ const STUDY_TABS: Array<{ id: FeatureTab; label: string }> = [
   { id: 'brainmap', label: '🧠 Brain Map' },
   { id: 'report', label: '📄 Report' },
   { id: 'podcast', label: '🎙️ Podcast' },
+  { id: 'games', label: '🎮 Games' },
 ];
 
 const CODING_TABS: Array<{ id: FeatureTab; label: string }> = [
@@ -56,6 +59,7 @@ const CODING_TABS: Array<{ id: FeatureTab; label: string }> = [
   { id: 'flashcards', label: '🃏 Flashcards' },
   { id: 'brainmap', label: '🧠 Brain Map' },
   { id: 'podcast', label: '🎙️ Podcast' },
+  { id: 'games', label: '🎮 Games' },
 ];
 
 const TAB_LABELS: Record<FeatureTab, string> = {
@@ -67,6 +71,7 @@ const TAB_LABELS: Record<FeatureTab, string> = {
   brainmap: 'Brain Map',
   report: 'Report',
   podcast: 'Podcast',
+  games: 'Games',
 };
 
 export default function FeatureTabs({
@@ -268,6 +273,21 @@ export default function FeatureTabs({
                   <PodcastPanel
                     key={`podcast-${notebookId}`}
                     notebookId={notebookId}
+                  />
+                </ErrorBoundary>
+              </div>
+            )}
+            {activeTab === 'games' && (
+              <div className="absolute inset-0 w-full min-w-0 overflow-y-auto">
+                <ErrorBoundary
+                  label={TAB_LABELS.games}
+                  key={`boundary-games-${notebookId}`}
+                >
+                  <GameHubPanel
+                    key={`games-${notebookId}`}
+                    sources={sources}
+                    notebookId={notebookId}
+                    hasSources={hasSources}
                   />
                 </ErrorBoundary>
               </div>
