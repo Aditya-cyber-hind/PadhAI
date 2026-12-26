@@ -297,9 +297,37 @@ Three games:
 - Each game is a self-contained component that fetches from the existing quiz/flashcard endpoints
 - No new API routes, no new dependencies
 
-### 4.10 Features Currently in Development
+### 4.10 Source Selection for AI Generation
 
-- **Source Selection:** Checkboxes in Quiz, Flashcards, and Slideshow modals to filter which notebook sources are used during generation.
+**Development date:** December 26, 2026
+
+**Key files added:**
+- `src/components/SourceSelector.tsx` — Reusable checkbox list of notebook sources
+
+**Key files updated:**
+- `src/components/FeatureTabs.tsx` — Pass `sourceNames` to Quiz, Flashcards, Slideshow panels
+- `src/components/QuizPanel.tsx` — Source selector in quiz setup + `includedSources` in POST body
+- `src/components/FlashcardPanel.tsx` — Source selector in flashcard setup + `includedSources` in POST body
+- `src/components/SlideshowPanel.tsx` — Source selector in slideshow setup + `includedSources` in POST body
+- `src/app/api/quiz/route.ts` — Accept `includedSources`, pass to `retrieveChunks`
+- `src/app/api/flashcards/route.ts` — Same
+- `src/app/api/slideshow/route.ts` — Same
+
+**What it does:**
+
+When a notebook has multiple sources, students can choose which ones feed a quiz, flashcard deck, or slideshow generation. A checkbox list appears in each panel's setup view, with a "Select all / Deselect all" toggle. The selected source names are passed to the API and used as a filter on vector retrieval — so the AI only sees content from the chosen sources.
+
+**How it works:**
+- `SourceSelector` uses a sentinel pattern: `selected = []` means "all selected", `selected = ['__none__']` means "none selected", `selected = ['Physics.pdf', 'Bio.pdf']` means "only those two"
+- Selected names are passed as `includedSources` in the POST body
+- Each API route sanitizes the array (drops `__none__`, non-strings) and passes it to `retrieveChunks` as the 3rd argument, which Upstash Vector uses for its `sourceName IN (...)` filter
+- If source names contain unsafe characters (`'`, `"`, `\`, newlines), `retrieveChunks` already skips the filter safely — retrieval falls back to all notebook sources
+
+**How to test:** Open a notebook with 2+ sources → Quiz / Flashcards / Slideshow tab → setup view → uncheck a source → Generate → the output only references the selected sources.
+
+### 4.11 Features Currently in Development
+
+- **Daily Study Streak:** Streak counter, freeze tokens, milestone badges, and at-risk notifications.
 
 
 ## 5. Technology and AI Tools
@@ -310,7 +338,9 @@ Three games:
 - **Google Gemini:** Language-model fallback.
 - **ElevenLabs:** Text-to-speech synthesis for AI-generated podcast audio.
 - **OnlineCompiler.io:** Multi-language code execution (46 languages).
-- **Claude and Gemini:** AI-assisted debugging, code review, and development support.
+- **Web Audio API:** Synthesized game sound effects (no audio assets).
+- **Web Speech API:** Browser-native speech recognition and synthesis.
+- **Deepseek:** AI-assisted debugging, code review, and development support.
 
 ### 5.2 Development and Infrastructure
 
@@ -324,6 +354,9 @@ Three games:
 - Recharts
 - `pptxgenjs` — PowerPoint generation
 - `@webcontainer/api` — Browser-based code execution (JS/TS)
+- **Web Audio API** — Synthesized game sound effects
+- **Web Speech API** — Browser-native speech recognition and synthesis
+- **PWA** — Manifest + service worker for installability
 - GitHub Actions
 
 ### 5.3 AI-Assistance Disclosure

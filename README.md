@@ -1,6 +1,6 @@
 # 🧠 PadhAI — Your Documents. Your Knowledge. Your AI Study Workspace.
 
-> An open-source, AI-powered study workspace that transforms documents into interactive learning experiences. Chat with your sources, generate quizzes and flashcards, explore concept maps, create reports and presentations, and share notebooks with others.
+> An open-source, AI-powered study workspace that transforms documents into interactive learning experiences. Chat with your sources, generate quizzes and flashcards, explore concept maps, create reports and presentations, listen to podcasts, play games, and share notebooks with others.
 
 <p align="center">
   <a href="https://padh-aiaditya.vercel.app"><strong>🚀 Live Demo</strong></a>
@@ -18,11 +18,15 @@ Instead of switching between multiple tools, PadhAI brings your entire study wor
 
 Upload a PDF, import a YouTube video, paste a web article, or write your own notes. PadhAI transforms that material into an interactive notebook where you can:
 
-- Ask questions and receive source-grounded AI answers.
+- Ask questions and receive source-grounded AI answers with citations.
 - Generate quizzes and track your performance across attempts.
 - Create flashcards with spaced repetition.
 - Visualize relationships between concepts using Brain Maps.
 - Generate structured reports and presentation slides.
+- Listen to AI-generated podcasts from your sources.
+- Play quiz-based mini-games built from your material.
+- Speak questions and hear answers read aloud.
+- Run AI-generated code in 46 languages.
 - Export your study material into portable formats.
 - Share notebooks through public, read-only links.
 
@@ -42,6 +46,15 @@ Unlike general-purpose AI chatbots, PadhAI focuses on your learning material. It
 | 🎯 Weak-topic Analysis | Identify recurring knowledge gaps across quiz attempts. |
 | 🔁 Spaced Repetition | Review flashcards using the SM-2 scheduling algorithm. |
 | 📁 Notebook Folders | Organize notebooks using first-class folder cards. |
+| 🎙️ AI Podcasts | Generate 90-second audio explanations from notebook sources via ElevenLabs. |
+| 📊 NotebookLM Slideshows | Structured slides across 3 themes and 8 layout types. |
+| 📥 PPTX Export | Download any slideshow as an editable PowerPoint file. |
+| 💻 Code Execution | Run JS/TS in-browser via WebContainers; 46 languages via OnlineCompiler.io. |
+| 🎮 Gamified Learning | Rapid Fire, Flashcard Match, and Shoot the Answer games from your sources. |
+| 🗣️ Voice Mode | Speak questions and hear answers read aloud — browser-native Web Speech API. |
+| 🎯 Drag-and-Drop | Drag notebooks between folders (bidirectional, with unfiled drop zone). |
+| 🎨 Source Selection | Choose which sources feed each quiz, flashcard deck, or slideshow. |
+| 📱 PWA | Installable on desktop and mobile with standalone display. |
 | 📄 Document Intelligence | Process PDFs, scanned documents, websites, and YouTube transcripts. |
 | 🎨 Personalization | Six themes, four reading fonts, and notebook-specific instructions. |
 | 📑 Report & Slide Generation | Transform study material into structured reports and presentations. |
@@ -143,9 +156,11 @@ Transform notebook content into structured learning and presentation material.
 
 **Slideshow Generator**
 - Generate presentation-ready decks from notebook sources.
-- Five designed slide layouts.
-- Dark presentation theme.
-- Dedicated presentation mode.
+- Eight designed slide layouts: `hero_metric`, `cards`, `table`, `split_visual`, `bullets`, `section`, `statement`, `takeaway`.
+- Three themes: Editorial, Bold, Notion.
+- Speaker notes attached to every slide.
+- Dedicated presentation mode with keyboard navigation.
+- Download as PPTX.
 
 **Report Writer**
 - Generate structured reports.
@@ -164,6 +179,8 @@ Supported exports include:
 - **Flashcard PDF:** Printable flashcards with mathematical notation.
 - **Markdown:** Portable, editable study notes.
 - **Anki-compatible CSV:** Flashcard data ready for import into Anki.
+- **PPTX:** Editable PowerPoint presentations.
+- **Brain Map PNG / Markdown.**
 
 PDF generation includes typography, mathematical rendering, and emoji-compatible output.
 
@@ -195,6 +212,81 @@ PadhAI combines a customizable interface with a responsive design system.
 - Responsive layouts optimized for mobile and desktop.
 - Custom SVG branding and branded loading states.
 
+## 11. 🎙️ AI Podcast Generation
+
+Turn any notebook into a listenable study aid.
+
+- **Source Retrieval:** 15 most relevant chunks from the notebook's vector namespace.
+- **Script Generation:** LLM writes a ~90-second single-voice explanation.
+- **Text-to-Speech:** ElevenLabs synthesizes the script into an MP3.
+- **Inline Playback:** Audio plays directly in the Podcast tab.
+- **Script Viewer:** Read along with the narration.
+
+## 12. 📊 NotebookLM-Style Slideshow Engine
+
+A structured, JSON-based presentation system.
+
+- **8 Layout Types:** `hero_metric`, `cards`, `table`, `split_visual`, `bullets`, `section`, `statement`, `takeaway`.
+- **3 Themes:** Editorial, Bold, Notion.
+- **Speaker Notes:** Attached to every slide.
+- **Presentation Mode:** Fullscreen with keyboard navigation (← →, N for notes, F for fullscreen, Esc to exit).
+- **PPTX Export:** Download as an editable PowerPoint file.
+
+## 13. 💻 Code Execution
+
+Run AI-generated code directly in the browser.
+
+- **JavaScript / TypeScript:** Executes in-browser via StackBlitz WebContainers (~500ms, no server round-trip).
+- **46 Languages:** Python, C, C++, Java, Go, Rust, Ruby, PHP, Kotlin, Lua, Bash, SQL, Swift, Dart, and more via OnlineCompiler.io.
+- **Inline Output:** Output appears in a terminal-style panel below the code block.
+- **COEP/COOP Isolation:** WebContainers require cross-origin isolation headers.
+
+## 14. 🎮 Gamified Learning Suite
+
+Turn quizzes and flashcards into playable challenges.
+
+- **⚡ Rapid Fire:** 10 questions, 5 seconds each. Speed-based scoring with streak bonuses.
+- **🃏 Flashcard Match:** Memory game with 6 term/definition pairs. 3D flip, combo tracking.
+- **🎯 Shoot the Answer:** 5 rounds, 3 lives. Floating targets, crosshair aiming, bullet trails.
+- **Sound Effects:** Synthesized Web Audio sounds for correct, wrong, match, tick, and win.
+- **Confetti:** Particle bursts on correct answers and personal bests.
+- **Personal Best:** Per-game, per-notebook best scores stored in localStorage.
+
+## 15. 🗣️ Voice-First Study Mode
+
+Speak to PadhAI and hear it speak back — no API keys, no backend.
+
+- **Speech Input:** `webkitSpeechRecognition` transcribes spoken questions into the chat input.
+- **Speech Output:** `window.speechSynthesis` reads AI responses aloud with markdown stripped.
+- **Zero Infrastructure:** Browser-native APIs — no keys, no server, no cost.
+
+## 16. 🎯 Drag-and-Drop Organization
+
+Organize notebooks with drag-and-drop.
+
+- **Into Folders:** Drag a notebook onto a folder card → moves it into the folder.
+- **Out of Folders:** Inside a folder view, drag a notebook onto the "Unfiled" drop zone → moves it back to root.
+- **Visual Feedback:** Target folder highlights with an amber ring + "Drop here" badge; dragged card fades to 40%.
+- **Mobile Fallback:** The 📁 button on each card works for touch devices.
+
+## 17. 🎨 Source Selection
+
+Choose which sources feed each generation.
+
+- **Multi-Source Notebooks:** When a notebook has 2+ sources, a checkbox list appears in each setup view.
+- **Per-Generation Filter:** Select which sources feed a quiz, flashcard deck, or slideshow.
+- **Sentinel Logic:** Empty selection = all sources; `__none__` = fallback to all; specific names = filter.
+- **Safe Retrieval:** Source names with unsafe characters automatically fall back to unfiltered retrieval.
+
+## 18. 📱 Progressive Web App
+
+Installable on desktop and mobile.
+
+- **Standalone Display:** Runs in its own window without browser chrome.
+- **Stone-50 Theme:** Title bar blends into the app background.
+- **Service Worker:** Registered on load, skips `/api/*` caching.
+- **Avatar Proxy:** Google profile avatars proxied through `/api/avatar` to bypass COEP restrictions.
+
 ---
 
 # 🛠️ Tech Stack
@@ -219,6 +311,12 @@ PadhAI is built using a modern full-stack architecture.
 | YouTube Transcripts | yTranscript, Supadata, youtubetranscriptdownload.com, Apify |
 | Markdown | react-markdown, remark-gfm, remark-math, rehype-katex |
 | Charts | Recharts |
+| Podcast TTS | ElevenLabs (eleven_turbo_v2_5) |
+| Code Execution | @webcontainer/api (JS/TS), OnlineCompiler.io (46 langs) |
+| PowerPoint Export | pptxgenjs |
+| PWA | Custom manifest + service worker |
+| Sound Effects | Web Audio API (synthesized, no assets) |
+| Speech | Web Speech API (browser-native) |
 | Deployment | Vercel |
 | CI | GitHub Actions |
 
@@ -265,6 +363,8 @@ PadhAI integrates with several external services.
 | yTranscript | YouTube transcripts | [ytranscript.com](https://ytranscript.com) |
 | Supadata | YouTube transcript fallback | [supadata.ai](https://supadata.ai) |
 | Apify | Transcript retrieval fallback | [console.apify.com](https://console.apify.com) |
+| ElevenLabs | Podcast text-to-speech | [elevenlabs.io](https://elevenlabs.io) |
+| OnlineCompiler.io | Multi-language code execution | [onlinecompiler.io](https://onlinecompiler.io) |
 
 Some integrations may require separate subscriptions or API quotas. Refer to their respective provider documentation.
 
@@ -299,6 +399,15 @@ YTRANSCRIPT_API_KEY=...
 SUPADATA_API_KEY=...
 YTDL_API_KEY=...
 APIFY_TOKEN=...
+
+# Podcast TTS
+ELEVENLABS_API_KEY=...
+
+# Code Execution
+ONLINE_COMPILER_API_KEY=...
+
+# Cover Images
+POLLINATIONS_API_KEY=...
 ```
 
 Generate a secure authentication cookie secret using:
@@ -358,6 +467,7 @@ Your local PadhAI instance should now be running.
 
 ## ✅ Shipped
 
+### Core
 - [x] Streaming AI chat with inline citations.
 - [x] Citation previews and interactive citation drawer.
 - [x] PDF ingestion and scanned-document OCR.
@@ -370,7 +480,7 @@ Your local PadhAI instance should now be running.
 - [x] AI-generated charts in conversations.
 - [x] Smart Paste and document cards.
 - [x] Flashcards with SM-2 spaced repetition.
-- [x] Slideshow generation with five slide layouts.
+- [x] Slideshow generation with 8 layout types and 3 themes.
 - [x] Brain Maps with typed nodes and relationships.
 - [x] Brain Map search, filters, focus mode, and exports.
 - [x] Cross-panel concept exploration.
@@ -393,21 +503,46 @@ Your local PadhAI instance should now be running.
 - [x] GitHub Actions CI.
 - [x] `.env.example` and MIT License.
 
+### Shipped during Cosmo Hacks 2026
+- [x] 🎙️ AI Podcast Generation — 90-second scripts + ElevenLabs TTS.
+- [x] 📊 NotebookLM-Style Slideshow Engine — 8 layouts, 3 themes, speaker notes.
+- [x] 📥 PowerPoint (PPTX) Export — theme-aware, browser-side via pptxgenjs.
+- [x] 💻 Interactive Code Execution — WebContainers for JS/TS with COEP/COOP.
+- [x] 📱 Progressive Web App — installable, standalone display, stone-50 theme.
+- [x] 💻 Multi-Language Code Runner — 46 languages via OnlineCompiler.io.
+- [x] 🎯 Drag-and-Drop Notebook Organization — bidirectional folder moves.
+- [x] 🗣️ Voice-First Study Mode — browser-native speech recognition + synthesis.
+- [x] 🎮 Gamified Learning Suite — Rapid Fire, Flashcard Match, Shoot the Answer.
+- [x] 🎨 Source Selection — filter which sources feed quiz/flashcard/slideshow generation.
+
 ## 🚧 In Progress
 
-- [ ] Audio file ingestion using Groq Whisper for lecture recordings.
-- [ ] Podcast support and audio generation.
-
-*Both features are being developed for Cosmo Hacks 2026.*
+- [ ] Daily study streak with freeze tokens.
+- [ ] Streak-at-risk notifications.
 
 ## 🔮 Planned
 
+- [ ] Audio file ingestion using Groq Whisper for lecture recordings.
+- [ ] Animated explainer videos (Manim / Motion Canvas).
 - [ ] Public user profiles with DiceBear avatars.
 - [ ] Discovery feed for shared notebooks.
 - [ ] Collaborative notebooks.
 - [ ] FSRS-style retention decay prediction.
 - [ ] Adaptive quiz difficulty.
-- [ ] Drag-and-drop notebook organization.
+- [ ] More game modes (Term Scramble, Boss Battle, Connect the Concepts).
+
+---
+
+# 🏆 Cosmo Hacks 2026
+
+PadhAI is being developed for **Cosmo Hacks 2026** (December 18, 2026 – January 18, 2027).
+
+Ten features were shipped during the hackathon period. See [`HACKATHON.md`](./HACKATHON.md) for the complete submission documentation, including:
+
+- Organizer permission disclosure
+- Baseline tag and commit history
+- Pre-existing vs. hackathon-developed features
+- Architecture and testing instructions
 
 ---
 
