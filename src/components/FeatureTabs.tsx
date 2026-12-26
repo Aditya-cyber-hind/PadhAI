@@ -198,6 +198,7 @@ export default function FeatureTabs({
                     sources={sources}
                     notebookId={notebookId}
                     hasSources={hasSources}
+                    sourceNames={sourceNames}
                     focusTopics={pendingQuizTopics ?? null}
                     onFocusTopicsConsumed={onPendingQuizTopicsConsumed}
                   />
@@ -215,6 +216,7 @@ export default function FeatureTabs({
                     sources={sources}
                     notebookId={notebookId}
                     hasSources={hasSources}
+                    sourceNames={sourceNames}
                   />
                 </ErrorBoundary>
               </div>
@@ -230,6 +232,7 @@ export default function FeatureTabs({
                     sources={sources}
                     notebookId={notebookId}
                     hasSources={hasSources}
+                    sourceNames={sourceNames}
                   />
                 </ErrorBoundary>
               </div>

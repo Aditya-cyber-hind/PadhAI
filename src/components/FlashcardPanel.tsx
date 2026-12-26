@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -21,6 +21,7 @@ import { flashcardsToPdf } from '@/lib/export/pdf';
 import ConfirmModal from './ConfirmModal';
 import EmptyState from './EmptyState';
 import PanelSkeleton from './PanelSkeleton';
+import SourceSelector, { type SourceItem } from './SourceSelector';
 import { celebrateBig } from '@/lib/confetti';
 
 interface Card {
@@ -47,6 +48,7 @@ interface Props {
   sources: string;
   notebookId: string;
   hasSources: boolean;
+  sourceNames?: string[];
 }
 
 type CountOption = 'less' | 'standard' | 'more' | 'alot';
@@ -116,7 +118,12 @@ function formatRelative(iso: string | null | undefined): string {
   return `in ${months} month${months === 1 ? '' : 's'}`;
 }
 
-export default function FlashcardPanel({ sources, notebookId, hasSources }: Props) {
+export default function FlashcardPanel({
+  sources,
+  notebookId,
+  hasSources,
+  sourceNames = [],
+}: Props) {
   const [cards, setCards] = useState<Card[]>([]);
   const [dueCards, setDueCards] = useState<Card[]>([]);
   const [stats, setStats] = useState<Stats>({ total: 0, due: 0, new: 0, scheduled: 0 });
@@ -125,6 +132,7 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [count, setCount] = useState<CountOption>('standard');
+  const [includedSources, setIncludedSources] = useState<string[]>([]);
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -136,7 +144,11 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     easy: 0,
   });
 
-  // ── Load ───────────────────────────────────────────────
+  const sourceItems: SourceItem[] = useMemo(
+    () => sourceNames.map((name) => ({ name })),
+    [sourceNames]
+  );
+
   const loadData = useCallback(async () => {
     if (!notebookId) return;
     try {
@@ -168,7 +180,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     loadData();
   }, [loadData]);
 
-  // ── Export helpers (unchanged) ─────────────────────────
   const handleExport = async (format: 'md' | 'csv' | 'pdf') => {
     if (cards.length === 0) return;
     const title = 'PadhAI Flashcards';
@@ -244,7 +255,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     downloadBlob(pdf, `${base}.pdf`);
   };
 
-  // ── Generate ───────────────────────────────────────────
   const generateCards = async () => {
     if (!hasSources) {
       setError('Please upload a PDF or paste some text first.');
@@ -256,7 +266,7 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
       const res = await fetch('/api/flashcards', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sources, notebookId, count }),
+        body: JSON.stringify({ sources, notebookId, count, includedSources }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed');
@@ -268,13 +278,11 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     }
   };
 
-  // ── Rate a card (SM-2) ─────────────────────────────────
   const rateCard = async (rating: Rating) => {
     const activeDeck = reviewingAnyway ? cards : dueCards;
     const card = activeDeck[currentIndex];
     if (!card) return;
 
-    // Optimistic: bump session counter, advance immediately
     setSessionRatings((prev) => ({ ...prev, [rating]: prev[rating] + 1 }));
     setRevealed(false);
 
@@ -283,11 +291,9 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
       setCurrentIndex(currentIndex + 1);
     } else {
       setShowResults(true);
-      // Fire the celebration when the deck is complete
       celebrateBig();
     }
 
-    // Fire-and-forget the schedule update
     try {
       await fetch('/api/flashcards', {
         method: 'PATCH',
@@ -307,7 +313,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     }
   };
 
-  // ── Reset / clear ──────────────────────────────────────
   const restartSession = () => {
     setCurrentIndex(0);
     setRevealed(false);
@@ -339,7 +344,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     }
   };
 
-  // ── Loading ────────────────────────────────────────────
   if (loading || !initialLoadDone) {
     return (
       <PanelSkeleton
@@ -350,7 +354,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     );
   }
 
-  // ── Empty (no cards at all) ────────────────────────────
   if (cards.length === 0) {
     if (!hasSources) {
       return (
@@ -372,20 +375,32 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
             actionLabel="Generate Flashcards"
             onAction={generateCards}
             footer={
-              <div className="w-full max-w-sm">
-                <label className="block text-xs font-semibold text-stone-600 mb-2 text-left">
-                  Number of cards
-                </label>
-                <select
-                  value={count}
-                  onChange={(e) => setCount(e.target.value as CountOption)}
-                  className="w-full p-2.5 border border-stone-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-accent-400"
-                >
-                  <option value="less">Less (8)</option>
-                  <option value="standard">Standard (15)</option>
-                  <option value="more">More (25)</option>
-                  <option value="alot">A lot (40)</option>
-                </select>
+              <div className="w-full max-w-sm space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-2 text-left">
+                    Number of cards
+                  </label>
+                  <select
+                    value={count}
+                    onChange={(e) => setCount(e.target.value as CountOption)}
+                    className="w-full p-2.5 border border-stone-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-accent-400 focus:border-accent-400"
+                  >
+                    <option value="less">Less (8)</option>
+                    <option value="standard">Standard (15)</option>
+                    <option value="more">More (25)</option>
+                    <option value="alot">A lot (40)</option>
+                  </select>
+                </div>
+
+                {sourceItems.length > 1 && (
+                  <SourceSelector
+                    sources={sourceItems}
+                    selected={includedSources}
+                    onChange={setIncludedSources}
+                    disabled={loading}
+                  />
+                )}
+
                 {error && <p className="text-red-600 mt-3 text-sm text-left">{error}</p>}
               </div>
             }
@@ -395,7 +410,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     );
   }
 
-  // ── All caught up (nothing due, not reviewing anyway) ──
   if (dueCards.length === 0 && !reviewingAnyway && !showResults) {
     return (
       <>
@@ -471,7 +485,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     );
   }
 
-  // ── Session complete ───────────────────────────────────
   if (showResults) {
     const totalRated =
       sessionRatings.again +
@@ -604,7 +617,6 @@ export default function FlashcardPanel({ sources, notebookId, hasSources }: Prop
     );
   }
 
-  // ── Active session ─────────────────────────────────────
   const activeDeck = reviewingAnyway ? cards : dueCards;
   const current = activeDeck[currentIndex];
   if (!current) {

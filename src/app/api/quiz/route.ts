@@ -41,6 +41,13 @@ function isJsonValidateError(err: any): boolean {
   );
 }
 
+function sanitizeIncludedSources(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const arr = raw.filter((x): x is string => typeof x === 'string');
+  if (arr.includes('__none__')) return [];
+  return arr;
+}
+
 export async function GET(req: NextRequest) {
   const { data: session } = await auth.getSession();
   const userId = session?.user?.id;
@@ -83,12 +90,14 @@ export async function POST(req: NextRequest) {
     numQuestions = 5,
     difficulty = 'standard',
     focusTopics,
+    includedSources,
   }: {
     sources?: string;
     notebookId?: string;
     numQuestions?: number;
     difficulty?: string;
     focusTopics?: string[];
+    includedSources?: string[];
   } = await req.json();
 
   if (!notebookId) {
@@ -96,6 +105,7 @@ export async function POST(req: NextRequest) {
   }
 
   const isFocused = Array.isArray(focusTopics) && focusTopics.length > 0;
+  const sourceFilter = sanitizeIncludedSources(includedSources);
 
   let contextText = '';
 
@@ -104,7 +114,7 @@ export async function POST(req: NextRequest) {
       ? `content about: ${focusTopics!.join(', ')}`
       : `key concepts, facts, and details for a quiz`;
 
-    const chunks = await retrieveChunks(query, notebookId, [], 20);
+    const chunks = await retrieveChunks(query, notebookId, sourceFilter, 20);
     const relevant = chunks.filter((c) => c.similarity > 0.2);
     if (relevant.length > 0) {
       contextText = relevant.map((c) => c.content).join('\n\n---\n\n');
@@ -224,8 +234,6 @@ ${safeSources}
 
     const full = await getFullQuiz(quizMeta.id, userId);
 
-    // Normalize: expose both `correctIndex` (for QuizPanel) and
-    // `correct_index` (for game panels) at the top level.
     const normalizedQuestions = questions.map((q: any) => ({
       ...q,
       correct_index: q.correctIndex ?? q.correct_index ?? 0,

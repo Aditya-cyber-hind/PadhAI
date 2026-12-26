@@ -7,6 +7,7 @@ import { quizToPdf } from '@/lib/export/pdf';
 import ConfirmModal from './ConfirmModal';
 import EmptyState from './EmptyState';
 import PanelSkeleton from './PanelSkeleton';
+import SourceSelector, { type SourceItem } from './SourceSelector';
 import { celebrateBig } from '@/lib/confetti';
 
 interface Question {
@@ -32,6 +33,7 @@ interface Props {
   sources: string;
   notebookId: string;
   hasSources: boolean;
+  sourceNames?: string[];
   focusTopics?: string[] | null;
   onFocusTopicsConsumed?: () => void;
 }
@@ -72,6 +74,7 @@ export default function QuizPanel({
   sources,
   notebookId,
   hasSources,
+  sourceNames = [],
   focusTopics,
   onFocusTopicsConsumed,
 }: Props) {
@@ -93,6 +96,7 @@ export default function QuizPanel({
 
   const [count, setCount] = useState<CountOption>('standard');
   const [difficulty, setDifficulty] = useState<DifficultyOption>('standard');
+  const [includedSources, setIncludedSources] = useState<string[]>([]);
 
   const [deleteTarget, setDeleteTarget] = useState<QuizMeta | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
@@ -100,6 +104,11 @@ export default function QuizPanel({
   const [retaking, setRetaking] = useState(false);
 
   const focusTopicsHandledRef = useRef(false);
+
+  const sourceItems: SourceItem[] = useMemo(
+    () => sourceNames.map((name) => ({ name })),
+    [sourceNames]
+  );
 
   useEffect(() => {
     if (!notebookId) return;
@@ -180,6 +189,7 @@ export default function QuizPanel({
             : COUNT_TO_NUMBER[count],
           difficulty,
           focusTopics: useTopics,
+          includedSources: topicsOverride ? [] : includedSources,
         }),
       });
 
@@ -203,7 +213,6 @@ export default function QuizPanel({
     }
   };
 
-  /* Auto-trigger focused retake when focusTopics prop is provided */
   useEffect(() => {
     if (!focusTopics || focusTopics.length === 0) return;
     if (focusTopicsHandledRef.current) return;
@@ -560,6 +569,17 @@ export default function QuizPanel({
                 </select>
               </div>
             </div>
+
+            {sourceItems.length > 1 && (
+              <div className="mb-4 sm:mb-6">
+                <SourceSelector
+                  sources={sourceItems}
+                  selected={includedSources}
+                  onChange={setIncludedSources}
+                  disabled={loading}
+                />
+              </div>
+            )}
 
             <div className="text-center">
               <button

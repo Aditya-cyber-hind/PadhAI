@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { buildPptx } from '@/lib/slideshow/pptx';
 import { motion } from 'motion/react';
 import ConfirmModal from './ConfirmModal';
 import EmptyState from './EmptyState';
 import PanelSkeleton from './PanelSkeleton';
+import SourceSelector, { type SourceItem } from './SourceSelector';
 import { THEMES, DEFAULT_THEME, getTheme, type ThemeId } from '@/lib/slideshow/themes';
 import {
   BulletsLayout,
@@ -46,13 +47,10 @@ interface Props {
   sources: string;
   notebookId: string;
   hasSources: boolean;
+  sourceNames?: string[];
 }
 
 type CountOption = 'brief' | 'standard' | 'detailed' | 'full';
-
-/* ─────────────────────────────────────────────────────────────
-   THEME-AWARE FRAME
-   ───────────────────────────────────────────────────────────── */
 
 interface FrameProps {
   themeId: ThemeId;
@@ -97,13 +95,12 @@ function SlideFrame({ themeId, accent = 'default', children }: FrameProps) {
           <div className="absolute bottom-0 right-1/4 w-1/2 h-1/2 rounded-full bg-orange-600 blur-[120px]" />
         </div>
         <div className="relative z-10 w-full h-full flex items-center justify-center px-10 sm:px-16 md:px-24 py-14">
-         <div className="w-full max-w-5xl text-white">{children}</div>
+          <div className="w-full max-w-5xl text-white">{children}</div>
         </div>
       </div>
     );
   }
 
-  // Notion
   return (
     <div className="relative w-full h-full bg-white text-stone-800 overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-px bg-stone-200" />
@@ -113,10 +110,6 @@ function SlideFrame({ themeId, accent = 'default', children }: FrameProps) {
     </div>
   );
 }
-
-/* ─────────────────────────────────────────────────────────────
-   TITLE SLIDE — theme-aware
-   ───────────────────────────────────────────────────────────── */
 
 function TitleSlide({
   title,
@@ -189,10 +182,6 @@ function TitleSlide({
     </SlideFrame>
   );
 }
-
-/* ─────────────────────────────────────────────────────────────
-   SLIDE RENDERER
-   ───────────────────────────────────────────────────────────── */
 
 function SlideRenderer({
   slide,
@@ -354,22 +343,30 @@ function SlideRenderer({
       return <BulletsLayout slide={safe} themeId={themeId} />;
   }
 }
-/* ─────────────────────────────────────────────────────────────
-   MAIN PANEL
-   ───────────────────────────────────────────────────────────── */
 
-export default function SlideshowPanel({ sources, notebookId, hasSources }: Props) {
+export default function SlideshowPanel({
+  sources,
+  notebookId,
+  hasSources,
+  sourceNames = [],
+}: Props) {
   const [deck, setDeck] = useState<Slideshow | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [count, setCount] = useState<CountOption>('standard');
   const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME);
+  const [includedSources, setIncludedSources] = useState<string[]>([]);
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const [presenting, setPresenting] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [showNotes, setShowNotes] = useState(false);
+
+  const sourceItems: SourceItem[] = useMemo(
+    () => sourceNames.map((name) => ({ name })),
+    [sourceNames]
+  );
 
   const totalSlides = deck ? deck.slides.length + 1 : 0;
   const activeThemeId: ThemeId = deck
@@ -438,7 +435,7 @@ export default function SlideshowPanel({ sources, notebookId, hasSources }: Prop
       const res = await fetch('/api/slideshow', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sources, notebookId, count, theme }),
+        body: JSON.stringify({ sources, notebookId, count, theme, includedSources }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed');
@@ -514,9 +511,6 @@ export default function SlideshowPanel({ sources, notebookId, hasSources }: Prop
     );
   }
 
-  /* ───────────────────────────────────────────────────────────
-     PRESENT MODE — theme-aware background
-     ─────────────────────────────────────────────────────────── */
   if (presenting && deck) {
     const slide = currentSlide === 0 ? null : deck.slides[currentSlide - 1];
 
@@ -620,9 +614,6 @@ export default function SlideshowPanel({ sources, notebookId, hasSources }: Prop
     );
   }
 
-  /* ───────────────────────────────────────────────────────────
-     NO DECK YET — SETUP VIEW
-     ─────────────────────────────────────────────────────────── */
   if (!deck) {
     if (!hasSources) {
       return (
@@ -702,6 +693,15 @@ export default function SlideshowPanel({ sources, notebookId, hasSources }: Prop
                   </select>
                 </div>
 
+                {sourceItems.length > 1 && (
+                  <SourceSelector
+                    sources={sourceItems}
+                    selected={includedSources}
+                    onChange={setIncludedSources}
+                    disabled={loading}
+                  />
+                )}
+
                 {error && (
                   <p className="text-red-600 text-sm text-left">{error}</p>
                 )}
@@ -713,9 +713,6 @@ export default function SlideshowPanel({ sources, notebookId, hasSources }: Prop
     );
   }
 
-  /* ───────────────────────────────────────────────────────────
-     DECK VIEW — thumbnails + controls
-     ─────────────────────────────────────────────────────────── */
   return (
     <>
       <div className="h-full flex flex-col">

@@ -14,10 +14,6 @@ import { DEFAULT_THEME, THEMES, type ThemeId } from '@/lib/slideshow/themes';
 
 export const maxDuration = 60;
 
-// NOTE: Every property must be in `required` — Groq's JSON schema validator
-// requires it. Fields that aren't used for a given slide type are sent as
-// empty strings or empty arrays.
-
 const SlideSchema = z.object({
   type: z.enum(['section', 'bullets', 'statement', 'takeaway', 'hero_metric', 'cards', 'split_visual', 'table']),
   layout: z.enum([
@@ -61,6 +57,13 @@ const COUNT_MAP: Record<string, number> = {
   full: 20,
 };
 
+function sanitizeIncludedSources(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const arr = raw.filter((x): x is string => typeof x === 'string');
+  if (arr.includes('__none__')) return [];
+  return arr;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { data: session } = await auth.getSession();
@@ -102,11 +105,13 @@ export async function POST(req: NextRequest) {
       notebookId,
       count = 'standard',
       theme = DEFAULT_THEME,
+      includedSources,
     }: {
       sources?: string;
       notebookId?: string;
       count?: string;
       theme?: string;
+      includedSources?: string[];
     } = await req.json();
 
     if (!notebookId) {
@@ -118,6 +123,7 @@ export async function POST(req: NextRequest) {
       : DEFAULT_THEME) as ThemeId;
 
     const numSlides = COUNT_MAP[count] ?? COUNT_MAP.standard;
+    const sourceFilter = sanitizeIncludedSources(includedSources);
 
     let contextText = '';
 
@@ -126,7 +132,7 @@ export async function POST(req: NextRequest) {
         const chunks = await retrieveChunks(
           `main topics, sections, key ideas, and structure`,
           notebookId,
-          [],
+          sourceFilter,
           15
         );
         const relevant = chunks.filter((c) => c.similarity > 0.2);

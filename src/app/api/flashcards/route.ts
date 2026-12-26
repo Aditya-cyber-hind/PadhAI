@@ -41,6 +41,13 @@ const COUNT_MAP: Record<string, number> = {
   alot: 24,
 };
 
+function sanitizeIncludedSources(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const arr = raw.filter((x): x is string => typeof x === 'string');
+  if (arr.includes('__none__')) return [];
+  return arr;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { data: session } = await auth.getSession();
@@ -91,13 +98,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { sources, notebookId, count = 'standard' } = await req.json();
+    const {
+      sources,
+      notebookId,
+      count = 'standard',
+      includedSources,
+    }: {
+      sources?: string;
+      notebookId?: string;
+      count?: string;
+      includedSources?: string[];
+    } = await req.json();
 
     if (!notebookId) {
       return Response.json({ error: 'notebookId required' }, { status: 400 });
     }
 
     const numCards = COUNT_MAP[count] ?? COUNT_MAP.standard;
+    const sourceFilter = sanitizeIncludedSources(includedSources);
 
     let contextText = '';
 
@@ -107,7 +125,7 @@ export async function POST(req: NextRequest) {
           retrieveChunks(
             `key terms, definitions, formulas, and concepts`,
             notebookId,
-            [],
+            sourceFilter,
             10
           ),
           new Promise<never>((_, reject) =>
@@ -128,7 +146,6 @@ export async function POST(req: NextRequest) {
       contextText = truncateSources(sources, 5000);
     }
 
-    // ── Source size check ──────────────────────────────────
     if (!contextText || contextText.trim().length < 300) {
       return Response.json(
         {
