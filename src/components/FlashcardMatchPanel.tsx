@@ -52,7 +52,8 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
         throw new Error(data.error || 'Failed to generate flashcards');
       }
       const data = await res.json();
-      const cards: CardData[] = (data.flashcards ?? data.cards ?? [])
+      const rawCards = data.flashcards ?? data.cards ?? data.items ?? [];
+      const cards: CardData[] = rawCards
         .slice(0, PAIR_COUNT)
         .map((c: any) => ({
           term: c.term ?? c.front ?? '',
@@ -83,7 +84,6 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
           flipped: false,
         });
       });
-      // Shuffle
       for (let i = built.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [built[i], built[j]] = [built[j], built[i]];
@@ -120,7 +120,6 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
       const tb = tiles.find((t) => t.id === b)!;
 
       if (ta.pairId === tb.pairId) {
-        // Match
         setTimeout(() => {
           setTiles((prev) =>
             prev.map((t) =>
@@ -131,9 +130,8 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
           );
           setSelectedIds([]);
           setChecking(false);
-        }, 500);
+        }, 450);
       } else {
-        // No match — flip back
         setTimeout(() => {
           setTiles((prev) =>
             prev.map((t) =>
@@ -149,7 +147,6 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
     }
   };
 
-  // Check win
   useEffect(() => {
     if (phase !== 'playing' || tiles.length === 0) return;
     if (tiles.every((t) => t.matched)) {
@@ -159,10 +156,16 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
 
   if (phase === 'loading') {
     return (
-      <div className="h-full flex items-center justify-center p-8">
+      <div className="h-full flex items-center justify-center p-8 bg-gradient-to-br from-violet-50 via-white to-fuchsia-50">
         <div className="text-center">
-          <div className="w-8 h-8 border-2 border-accent-400 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-stone-500">Generating flashcards…</p>
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+            className="w-12 h-12 border-4 border-violet-400 border-t-transparent rounded-full mx-auto mb-4"
+          />
+          <p className="text-sm font-medium text-stone-600">
+            Generating flashcards…
+          </p>
         </div>
       </div>
     );
@@ -170,23 +173,23 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
 
   if (phase === 'error') {
     return (
-      <div className="h-full flex items-center justify-center p-8">
+      <div className="h-full flex items-center justify-center p-8 bg-gradient-to-br from-red-50 via-white to-orange-50">
         <div className="text-center max-w-sm">
-          <div className="text-4xl mb-3">😕</div>
+          <div className="text-5xl mb-4">😕</div>
           <h3 className="font-display text-lg font-semibold text-stone-900 mb-1">
             Couldn't start the game
           </h3>
-          <p className="text-sm text-stone-500 mb-4">{error}</p>
+          <p className="text-sm text-stone-500 mb-5">{error}</p>
           <div className="flex gap-2 justify-center">
             <button
               onClick={loadCards}
-              className="px-4 py-2 text-sm bg-accent-500 text-white rounded-lg hover:bg-accent-600 transition"
+              className="px-5 py-2.5 text-sm bg-violet-500 text-white rounded-lg hover:bg-violet-600 font-medium transition shadow-sm"
             >
               Try again
             </button>
             <button
               onClick={onBack}
-              className="px-4 py-2 text-sm text-stone-600 hover:bg-stone-100 rounded-lg transition"
+              className="px-5 py-2.5 text-sm text-stone-600 hover:bg-stone-100 rounded-lg transition"
             >
               ← Back
             </button>
@@ -200,14 +203,21 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
     const pairs = tiles.length / 2;
     const perfect = moves === pairs;
     return (
-      <div className="h-full flex items-center justify-center p-8">
+      <div className="h-full flex items-center justify-center p-8 bg-gradient-to-br from-violet-50 via-white to-fuchsia-50">
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0, scale: 0.85, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 200, damping: 18 }}
           className="text-center max-w-md w-full"
         >
-          <div className="text-5xl mb-4">🎉</div>
-          <h2 className="font-display text-2xl font-bold text-stone-900 mb-1">
+          <motion.div
+            className="text-6xl mb-4"
+            animate={{ scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] }}
+            transition={{ duration: 0.6 }}
+          >
+            🎉
+          </motion.div>
+          <h2 className="font-display text-3xl font-bold text-stone-900 mb-1">
             All matched!
           </h2>
           <p className="text-sm text-stone-500 mb-6">
@@ -219,13 +229,13 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
           <div className="flex gap-2 justify-center">
             <button
               onClick={loadCards}
-              className="px-5 py-2.5 bg-accent-500 text-white rounded-lg hover:bg-accent-600 font-medium transition shadow-sm"
+              className="px-6 py-3 bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white rounded-xl hover:from-violet-600 hover:to-fuchsia-600 font-semibold transition shadow-md"
             >
               Play again
             </button>
             <button
               onClick={onBack}
-              className="px-5 py-2.5 text-stone-600 hover:bg-stone-100 rounded-lg transition"
+              className="px-6 py-3 text-stone-600 hover:bg-stone-100 rounded-xl transition"
             >
               ← Back to games
             </button>
@@ -236,20 +246,22 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
   }
 
   const pairs = tiles.length / 2;
+  const matchedCount = tiles.filter((t) => t.matched).length / 2;
+
   return (
-    <div className="h-full flex flex-col p-4 sm:p-6 max-w-3xl mx-auto w-full">
+    <div className="h-full flex flex-col p-4 sm:p-6 max-w-3xl mx-auto w-full bg-gradient-to-br from-violet-50/40 via-white to-fuchsia-50/40">
       <div className="flex items-center justify-between mb-4">
         <button
           onClick={onBack}
-          className="text-sm text-stone-500 hover:text-stone-800 transition"
+          className="text-sm text-stone-500 hover:text-stone-800 transition flex items-center gap-1"
         >
           ← Back
         </button>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="text-stone-500">
-            {tiles.filter((t) => t.matched).length / 2}/{pairs} pairs
+        <div className="flex items-center gap-3 text-sm">
+          <span className="px-2.5 py-1 rounded-full bg-white border border-stone-200 text-stone-600 text-xs font-semibold">
+            {matchedCount}/{pairs} pairs
           </span>
-          <span className="font-mono font-bold text-stone-900 tabular-nums">
+          <span className="px-2.5 py-1 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white text-xs font-bold shadow-sm tabular-nums">
             {moves} moves
           </span>
         </div>
@@ -264,37 +276,58 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
               onClick={() => flip(tile.id)}
               disabled={tile.matched || checking}
               whileTap={{ scale: 0.95 }}
-              className={`relative aspect-square rounded-lg border-2 transition-all overflow-hidden ${
+              whileHover={!tile.matched && !tile.flipped ? { y: -3 } : undefined}
+              className={`relative aspect-square rounded-xl border-2 transition-all overflow-hidden ${
                 tile.matched
-                  ? 'border-emerald-300 bg-emerald-50 cursor-default'
+                  ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-green-50 cursor-default shadow-sm'
                   : showFace
-                  ? 'border-accent-300 bg-white cursor-pointer'
-                  : 'border-stone-200 bg-gradient-to-br from-stone-100 to-stone-200 cursor-pointer hover:border-accent-300'
+                  ? 'border-violet-300 bg-white cursor-pointer shadow-md'
+                  : 'border-violet-200 bg-gradient-to-br from-violet-500 via-purple-500 to-fuchsia-500 cursor-pointer hover:shadow-lg'
               }`}
             >
               {showFace ? (
-                <div className="absolute inset-0 p-2 flex items-center justify-center overflow-hidden">
+                <motion.div
+                  initial={{ rotateY: 90, opacity: 0 }}
+                  animate={{ rotateY: 0, opacity: 1 }}
+                  transition={{ duration: 0.25 }}
+                  className="absolute inset-0 p-2 flex items-center justify-center overflow-hidden"
+                >
                   <p
                     className={`text-[10px] sm:text-xs text-center leading-tight ${
                       tile.kind === 'term'
-                        ? 'font-semibold text-stone-900'
+                        ? 'font-bold text-stone-900'
                         : 'text-stone-600'
                     }`}
                   >
-                    {tile.text.length > 80
-                      ? tile.text.slice(0, 80) + '…'
+                    {tile.text.length > 90
+                      ? tile.text.slice(0, 90) + '…'
                       : tile.text}
                   </p>
-                </div>
+                </motion.div>
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-2xl opacity-30">?</span>
+                  <div className="absolute inset-0 opacity-25 mix-blend-overlay bg-[radial-gradient(circle_at_30%_30%,white,transparent_60%)]" />
+                  <motion.span
+                    className="relative text-3xl sm:text-4xl drop-shadow-md"
+                    animate={{ rotate: [0, 5, -5, 0] }}
+                    transition={{
+                      duration: 4,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }}
+                  >
+                    ✨
+                  </motion.span>
                 </div>
               )}
               {tile.matched && (
-                <div className="absolute top-1 right-1 text-emerald-500 text-xs">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute top-1 right-1 text-emerald-500 text-sm"
+                >
                   ✓
-                </div>
+                </motion.div>
               )}
             </motion.button>
           );

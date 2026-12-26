@@ -25,9 +25,9 @@ interface FloatingOption {
   id: number;
   text: string;
   isCorrect: boolean;
-  x: number; // % from left
-  y: number; // % from top
-  vx: number; // drift velocity
+  x: number;
+  y: number;
+  vx: number;
   vy: number;
   hit: boolean;
   missed: boolean;
@@ -42,7 +42,10 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
   const [options, setOptions] = useState<FloatingOption[]>([]);
   const [timeLeft, setTimeLeft] = useState(ROUND_TIME);
   const [error, setError] = useState('');
-  const [roundResult, setRoundResult] = useState<'correct' | 'wrong' | 'timeout' | null>(null);
+  const [roundResult, setRoundResult] = useState<
+    'correct' | 'wrong' | 'timeout' | null
+  >(null);
+  const [shake, setShake] = useState(0);
 
   const loadQuestions = useCallback(async () => {
     setPhase('loading');
@@ -69,7 +72,13 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
         throw new Error(data.error || 'Failed to generate questions');
       }
       const data = await res.json();
-      const qs: Question[] = (data.questions ?? []).slice(0, ROUNDS);
+      const rawQs = data.questions ?? data.quiz?.questions ?? [];
+      const qs: Question[] = rawQs.slice(0, ROUNDS).map((q: any) => ({
+        question: q.question,
+        options: q.options,
+        correct_index: q.correct_index ?? q.correctIndex ?? 0,
+        explanation: q.explanation,
+      }));
       if (qs.length === 0) throw new Error('No questions returned');
       setQuestions(qs);
       setPhase('playing');
@@ -85,15 +94,14 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
 
   const current = questions[round];
 
-  // Build floating options when round changes
   useEffect(() => {
     if (phase !== 'playing' || !current) return;
     const built: FloatingOption[] = current.options.map((text, i) => ({
       id: i,
       text,
       isCorrect: i === current.correct_index,
-      x: 10 + Math.random() * 70,
-      y: 15 + Math.random() * 60,
+      x: 8 + Math.random() * 66,
+      y: 12 + Math.random() * 58,
       vx: (Math.random() - 0.5) * 0.35,
       vy: (Math.random() - 0.5) * 0.35,
       hit: false,
@@ -104,19 +112,18 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
     setRoundResult(null);
   }, [phase, round, current]);
 
-  // Timer
   useEffect(() => {
     if (phase !== 'playing' || roundResult) return;
     if (timeLeft <= 0) {
       setRoundResult('timeout');
       setLives((l) => l - 1);
+      setShake((s) => s + 1);
       return;
     }
     const t = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
     return () => clearTimeout(t);
   }, [phase, timeLeft, roundResult]);
 
-  // Drift animation — update positions every 100ms
   useEffect(() => {
     if (phase !== 'playing' || roundResult) return;
     const interval = setInterval(() => {
@@ -127,22 +134,21 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
           let ny = o.y + o.vy;
           let nvx = o.vx;
           let nvy = o.vy;
-          if (nx < 4 || nx > 88) {
+          if (nx < 4 || nx > 84) {
             nvx = -nvx;
-            nx = Math.max(4, Math.min(88, nx));
+            nx = Math.max(4, Math.min(84, nx));
           }
-          if (ny < 6 || ny > 78) {
+          if (ny < 6 || ny > 74) {
             nvy = -nvy;
-            ny = Math.max(6, Math.min(78, ny));
+            ny = Math.max(6, Math.min(74, ny));
           }
           return { ...o, x: nx, y: ny, vx: nvx, vy: nvy };
         })
       );
-    }, 100);
+    }, 80);
     return () => clearInterval(interval);
   }, [phase, roundResult]);
 
-  // Handle round result → advance after delay
   useEffect(() => {
     if (!roundResult) return;
     const t = setTimeout(() => {
@@ -153,7 +159,6 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
         }
         setRound((r) => r + 1);
       } else {
-        // wrong or timeout — lose a life
         if (lives - 1 <= 0) {
           setPhase('lost');
           return;
@@ -164,7 +169,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
         }
         setRound((r) => r + 1);
       }
-    }, 1400);
+    }, 1500);
     return () => clearTimeout(t);
   }, [roundResult, round, lives, questions.length]);
 
@@ -186,16 +191,23 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
       );
       setScore((s) => Math.max(0, s - 3));
       setLives((l) => l - 1);
+      setShake((s) => s + 1);
       setRoundResult('wrong');
     }
   };
 
   if (phase === 'loading') {
     return (
-      <div className="h-full flex items-center justify-center p-8">
+      <div className="h-full flex items-center justify-center p-8 bg-gradient-to-br from-emerald-50 via-white to-cyan-50">
         <div className="text-center">
-          <div className="w-8 h-8 border-2 border-accent-400 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-stone-500">Generating questions…</p>
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+            className="w-12 h-12 border-4 border-emerald-400 border-t-transparent rounded-full mx-auto mb-4"
+          />
+          <p className="text-sm font-medium text-stone-600">
+            Generating questions…
+          </p>
         </div>
       </div>
     );
@@ -203,23 +215,23 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
 
   if (phase === 'error') {
     return (
-      <div className="h-full flex items-center justify-center p-8">
+      <div className="h-full flex items-center justify-center p-8 bg-gradient-to-br from-red-50 via-white to-orange-50">
         <div className="text-center max-w-sm">
-          <div className="text-4xl mb-3">😕</div>
+          <div className="text-5xl mb-4">😕</div>
           <h3 className="font-display text-lg font-semibold text-stone-900 mb-1">
             Couldn't start the game
           </h3>
-          <p className="text-sm text-stone-500 mb-4">{error}</p>
+          <p className="text-sm text-stone-500 mb-5">{error}</p>
           <div className="flex gap-2 justify-center">
             <button
               onClick={loadQuestions}
-              className="px-4 py-2 text-sm bg-accent-500 text-white rounded-lg hover:bg-accent-600 transition"
+              className="px-5 py-2.5 text-sm bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 font-medium transition shadow-sm"
             >
               Try again
             </button>
             <button
               onClick={onBack}
-              className="px-4 py-2 text-sm text-stone-600 hover:bg-stone-100 rounded-lg transition"
+              className="px-5 py-2.5 text-sm text-stone-600 hover:bg-stone-100 rounded-lg transition"
             >
               ← Back
             </button>
@@ -232,14 +244,27 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
   if (phase === 'won' || phase === 'lost') {
     const won = phase === 'won';
     return (
-      <div className="h-full flex items-center justify-center p-8">
+      <div
+        className={`h-full flex items-center justify-center p-8 bg-gradient-to-br ${
+          won
+            ? 'from-emerald-50 via-white to-cyan-50'
+            : 'from-red-50 via-white to-orange-50'
+        }`}
+      >
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0, scale: 0.85, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 200, damping: 18 }}
           className="text-center max-w-md w-full"
         >
-          <div className="text-5xl mb-4">{won ? '🏆' : '💔'}</div>
-          <h2 className="font-display text-2xl font-bold text-stone-900 mb-1">
+          <motion.div
+            className="text-6xl mb-4"
+            animate={{ scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] }}
+            transition={{ duration: 0.6 }}
+          >
+            {won ? '🏆' : '💔'}
+          </motion.div>
+          <h2 className="font-display text-3xl font-bold text-stone-900 mb-1">
             {won ? 'You cleared it!' : 'Out of lives'}
           </h2>
           <p className="text-sm text-stone-500 mb-6">
@@ -251,13 +276,17 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
           <div className="flex gap-2 justify-center">
             <button
               onClick={loadQuestions}
-              className="px-5 py-2.5 bg-accent-500 text-white rounded-lg hover:bg-accent-600 font-medium transition shadow-sm"
+              className={`px-6 py-3 bg-gradient-to-r ${
+                won
+                  ? 'from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600'
+                  : 'from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600'
+              } text-white rounded-xl font-semibold transition shadow-md`}
             >
               Play again
             </button>
             <button
               onClick={onBack}
-              className="px-5 py-2.5 text-stone-600 hover:bg-stone-100 rounded-lg transition"
+              className="px-6 py-3 text-stone-600 hover:bg-stone-100 rounded-xl transition"
             >
               ← Back to games
             </button>
@@ -270,77 +299,99 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
   const timePct = (timeLeft / ROUND_TIME) * 100;
 
   return (
-    <div className="h-full flex flex-col p-4 sm:p-6 max-w-3xl mx-auto w-full">
+    <div className="h-full flex flex-col p-4 sm:p-6 max-w-3xl mx-auto w-full bg-gradient-to-br from-emerald-50/40 via-white to-cyan-50/40">
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <button
           onClick={onBack}
-          className="text-sm text-stone-500 hover:text-stone-800 transition"
+          className="text-sm text-stone-500 hover:text-stone-800 transition flex items-center gap-1"
         >
           ← Back
         </button>
         <div className="flex items-center gap-3 text-sm">
-          <span className="text-stone-500">
+          <span className="px-2.5 py-1 rounded-full bg-white border border-stone-200 text-stone-600 text-xs font-semibold">
             Round {round + 1}/{questions.length}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-0.5">
             {Array.from({ length: LIVES }).map((_, i) => (
-              <span
+              <motion.span
                 key={i}
-                className={`text-base ${
-                  i < lives ? 'opacity-100' : 'opacity-25'
-                }`}
+                animate={{ scale: i < lives ? 1 : 0.85 }}
+                className={`text-base ${i < lives ? 'opacity-100' : 'opacity-25'}`}
               >
                 ❤️
-              </span>
+              </motion.span>
             ))}
           </span>
-          <span className="font-mono font-bold text-accent-600 tabular-nums">
+          <motion.span
+            key={score}
+            initial={{ scale: 1.4, color: '#10b981' }}
+            animate={{ scale: 1, color: '#1c1917' }}
+            transition={{ duration: 0.4 }}
+            className="font-mono font-bold text-lg tabular-nums"
+          >
             {score}
-          </span>
+          </motion.span>
         </div>
       </div>
 
       {/* Timer bar */}
-      <div className="h-1.5 w-full bg-stone-200 rounded-full overflow-hidden mb-3">
+      <div className="h-2 w-full bg-stone-200 rounded-full overflow-hidden mb-4">
         <motion.div
-          className={`h-full ${timeLeft <= 4 ? 'bg-red-500' : 'bg-accent-500'}`}
+          className={`h-full ${
+            timeLeft <= 4
+              ? 'bg-gradient-to-r from-red-500 to-red-400'
+              : 'bg-gradient-to-r from-emerald-400 to-cyan-400'
+          }`}
           initial={false}
           animate={{ width: `${timePct}%` }}
           transition={{ duration: 0.3, ease: 'linear' }}
         />
       </div>
 
-      {/* Question */}
+      {/* Question card */}
       {current && (
-        <h2 className="font-display text-base sm:text-xl font-bold text-stone-900 mb-4 leading-snug">
-          {current.question}
-        </h2>
+        <div className="relative p-4 sm:p-5 rounded-2xl bg-white border-2 border-emerald-200 shadow-lg mb-4 overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400" />
+          <h2 className="font-display text-base sm:text-xl font-bold text-stone-900 leading-snug">
+            {current.question}
+          </h2>
+        </div>
       )}
 
       {/* Play area */}
-      <div className="relative flex-1 min-h-[300px] rounded-xl bg-gradient-to-br from-stone-50 via-white to-accent-50/30 border border-stone-200 overflow-hidden">
+      <motion.div
+        key={shake}
+        animate={shake ? { x: [0, -8, 8, -6, 6, 0] } : {}}
+        transition={{ duration: 0.4 }}
+        className="relative flex-1 min-h-[280px] rounded-2xl bg-gradient-to-br from-emerald-50/60 via-white to-cyan-50/60 border-2 border-emerald-200 overflow-hidden shadow-inner"
+      >
+        {/* decorative grid */}
+        <div className="absolute inset-0 opacity-40 pointer-events-none bg-[radial-gradient(circle_at_20%_20%,rgba(16,185,129,0.15),transparent_50%),radial-gradient(circle_at_80%_80%,rgba(6,182,212,0.15),transparent_50%)]" />
+
         <AnimatePresence>
           {options.map((opt) => {
             if (opt.hit || opt.missed) return null;
             return (
               <motion.button
                 key={opt.id}
-                initial={{ opacity: 0, scale: 0.6 }}
+                initial={{ opacity: 0, scale: 0.5 }}
                 animate={{
                   opacity: 1,
                   scale: 1,
                   left: `${opt.x}%`,
                   top: `${opt.y}%`,
                 }}
-                exit={{ opacity: 0, scale: 0.5 }}
+                exit={{ opacity: 0, scale: 0.4 }}
                 transition={{ duration: 0.2 }}
                 onClick={() => shoot(opt.id)}
                 disabled={Boolean(roundResult)}
-                className="absolute px-3 py-2 max-w-[40%] rounded-lg bg-white border-2 border-accent-300 shadow-md hover:border-accent-500 hover:shadow-lg text-xs sm:text-sm font-medium text-stone-800 transition-colors"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
+                className="absolute px-3 py-2 max-w-[42%] rounded-xl bg-gradient-to-br from-white to-emerald-50 border-2 border-emerald-300 shadow-md hover:border-emerald-500 hover:shadow-xl text-xs sm:text-sm font-semibold text-stone-800 transition-colors"
                 style={{ left: `${opt.x}%`, top: `${opt.y}%` }}
               >
-                {opt.text.length > 40 ? opt.text.slice(0, 40) + '…' : opt.text}
+                {opt.text.length > 38 ? opt.text.slice(0, 38) + '…' : opt.text}
               </motion.button>
             );
           })}
@@ -348,15 +399,25 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
 
         {roundResult && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             className="absolute inset-0 flex items-center justify-center bg-white/85 backdrop-blur-sm"
           >
-            <div className="text-center px-6">
+            <motion.div
+              initial={{ scale: 0.8, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              className="text-center px-6"
+            >
               {roundResult === 'correct' ? (
                 <>
-                  <div className="text-4xl mb-2">✅</div>
-                  <p className="font-display text-xl font-bold text-emerald-700 mb-1">
+                  <motion.div
+                    className="text-5xl mb-2"
+                    animate={{ scale: [1, 1.3, 1], rotate: [0, 15, -15, 0] }}
+                    transition={{ duration: 0.5 }}
+                  >
+                    ✅
+                  </motion.div>
+                  <p className="font-display text-2xl font-bold text-emerald-700 mb-1">
                     Correct!
                   </p>
                   {current?.explanation && (
@@ -367,18 +428,18 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
                 </>
               ) : roundResult === 'timeout' ? (
                 <>
-                  <div className="text-4xl mb-2">⏰</div>
-                  <p className="font-display text-xl font-bold text-amber-700 mb-1">
+                  <div className="text-5xl mb-2">⏰</div>
+                  <p className="font-display text-2xl font-bold text-amber-700 mb-1">
                     Time's up
                   </p>
                   <p className="text-xs text-stone-600 max-w-sm">
-                    {current?.options[current.correct_index]}
+                    Correct answer: {current?.options[current.correct_index]}
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="text-4xl mb-2">❌</div>
-                  <p className="font-display text-xl font-bold text-red-700 mb-1">
+                  <div className="text-5xl mb-2">❌</div>
+                  <p className="font-display text-2xl font-bold text-red-700 mb-1">
                     Wrong one — you lost a life
                   </p>
                   <p className="text-xs text-stone-600 max-w-sm">
@@ -386,10 +447,10 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
                   </p>
                 </>
               )}
-            </div>
+            </motion.div>
           </motion.div>
         )}
-      </div>
+      </motion.div>
 
       <p className="text-[11px] text-stone-400 text-center mt-3">
         Click the correct answer before the timer runs out.
