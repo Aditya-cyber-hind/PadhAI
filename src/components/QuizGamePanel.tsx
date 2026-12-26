@@ -1,7 +1,17 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import {
+  playCorrect,
+  playWrong,
+  playTick,
+  playShoot,
+  playWin,
+  playLose,
+} from '@/lib/sfx';
+import { celebrateSmall, celebrateBig } from '@/lib/confetti';
+import { usePersonalBest } from '@/lib/usePersonalBest';
 
 interface Props {
   notebookId: string;
@@ -33,6 +43,23 @@ interface FloatingOption {
   missed: boolean;
 }
 
+interface Bullet {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 export default function QuizGamePanel({ notebookId, onBack }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -46,6 +73,14 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
     'correct' | 'wrong' | 'timeout' | null
   >(null);
   const [shake, setShake] = useState(0);
+  const [bullets, setBullets] = useState<Bullet[]>([]);
+  const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null);
+  const playAreaRef = useRef<HTMLDivElement>(null);
+  const bulletIdRef = useRef(0);
+  const lastTickRef = useRef<number | null>(null);
+
+  const [best, submitBest] = usePersonalBest('shoot-answer', notebookId);
+  const [isNewBest, setIsNewBest] = useState(false);
 
   const loadQuestions = useCallback(async () => {
     setPhase('loading');
@@ -57,6 +92,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
     setOptions([]);
     setTimeLeft(ROUND_TIME);
     setRoundResult(null);
+    setIsNewBest(false);
     try {
       const res = await fetch('/api/quiz', {
         method: 'POST',
@@ -73,12 +109,14 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
       }
       const data = await res.json();
       const rawQs = data.questions ?? data.quiz?.questions ?? [];
-      const qs: Question[] = rawQs.slice(0, ROUNDS).map((q: any) => ({
-        question: q.question,
-        options: q.options,
-        correct_index: q.correct_index ?? q.correctIndex ?? 0,
-        explanation: q.explanation,
-      }));
+      const qs: Question[] = shuffle(
+        rawQs.slice(0, ROUNDS).map((q: any) => ({
+          question: q.question,
+          options: q.options,
+          correct_index: q.correct_index ?? q.correctIndex ?? 0,
+          explanation: q.explanation,
+        }))
+      );
       if (qs.length === 0) throw new Error('No questions returned');
       setQuestions(qs);
       setPhase('playing');
@@ -110,6 +148,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
     setOptions(built);
     setTimeLeft(ROUND_TIME);
     setRoundResult(null);
+    lastTickRef.current = null;
   }, [phase, round, current]);
 
   useEffect(() => {
@@ -118,9 +157,19 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
       setRoundResult('timeout');
       setLives((l) => l - 1);
       setShake((s) => s + 1);
+      playWrong();
       return;
     }
-    const t = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
+    const t = setTimeout(() => {
+      setTimeLeft((s) => {
+        const next = s - 1;
+        if (next <= 3 && next >= 1 && lastTickRef.current !== next) {
+          lastTickRef.current = next;
+          playTick();
+        }
+        return next;
+      });
+    }, 1000);
     return () => clearTimeout(t);
   }, [phase, timeLeft, roundResult]);
 
@@ -154,16 +203,24 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
     const t = setTimeout(() => {
       if (roundResult === 'correct') {
         if (round + 1 >= questions.length) {
+          const newBest = submitBest(score);
+          setIsNewBest(newBest);
+          playWin();
+          if (newBest) celebrateBig();
           setPhase('won');
           return;
         }
         setRound((r) => r + 1);
       } else {
         if (lives - 1 <= 0) {
+          playLose();
           setPhase('lost');
           return;
         }
         if (round + 1 >= questions.length) {
+          const newBest = submitBest(score);
+          setIsNewBest(newBest);
+          playWin();
           setPhase('won');
           return;
         }
@@ -171,12 +228,40 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [roundResult, round, lives, questions.length]);
+  }, [roundResult, round, lives, questions.length, score, submitBest]);
 
   const shoot = (optId: number) => {
     if (roundResult) return;
     const opt = options.find((o) => o.id === optId);
     if (!opt || opt.hit || opt.missed) return;
+
+    // Create a bullet line from the crosshair (or screen center) to the target
+    const area = playAreaRef.current;
+    if (area) {
+      const rect = area.getBoundingClientRect();
+      const tx = rect.left + (opt.x / 100) * rect.width + 30;
+      const ty = rect.top + (opt.y / 100) * rect.height + 20;
+      const sx = crosshair
+        ? rect.left + crosshair.x
+        : rect.left + rect.width / 2;
+      const sy = crosshair
+        ? rect.top + crosshair.y
+        : rect.top + rect.height / 2;
+
+      const bullet: Bullet = {
+        id: bulletIdRef.current++,
+        x1: sx - rect.left,
+        y1: sy - rect.top,
+        x2: tx - rect.left,
+        y2: ty - rect.top,
+      };
+      setBullets((prev) => [...prev, bullet]);
+      setTimeout(() => {
+        setBullets((prev) => prev.filter((b) => b.id !== bullet.id));
+      }, 200);
+    }
+
+    playShoot();
 
     if (opt.isCorrect) {
       setOptions((prev) =>
@@ -185,6 +270,8 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
       const bonus = Math.round(timeLeft * 2);
       setScore((s) => s + 10 + bonus);
       setRoundResult('correct');
+      playCorrect();
+      celebrateSmall();
     } else {
       setOptions((prev) =>
         prev.map((o) => (o.id === optId ? { ...o, missed: true } : o))
@@ -193,6 +280,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
       setLives((l) => l - 1);
       setShake((s) => s + 1);
       setRoundResult('wrong');
+      playWrong();
     }
   };
 
@@ -267,11 +355,24 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
           <h2 className="font-display text-3xl font-bold text-stone-900 mb-1">
             {won ? 'You cleared it!' : 'Out of lives'}
           </h2>
-          <p className="text-sm text-stone-500 mb-6">
+          <p className="text-sm text-stone-500 mb-2">
             {won
               ? `You finished with ${score} points.`
               : `You made it to round ${round + 1} with ${score} points.`}
           </p>
+          {isNewBest && (
+            <motion.p
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.2, type: 'spring' }}
+              className="inline-block px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold mb-4 shadow-md"
+            >
+              🏆 New personal best!
+            </motion.p>
+          )}
+          {!isNewBest && best > 0 && (
+            <p className="text-xs text-stone-400 mb-4">Best: {best}</p>
+          )}
 
           <div className="flex gap-2 justify-center">
             <button
@@ -297,11 +398,27 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
   }
 
   const timePct = (timeLeft / ROUND_TIME) * 100;
+  const urgent = timeLeft <= 4;
 
   return (
     <div className="h-full flex flex-col p-4 sm:p-6 max-w-3xl mx-auto w-full bg-gradient-to-br from-emerald-50/40 via-white to-cyan-50/40">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-3">
+      {/* Urgency vignette */}
+      <AnimatePresence>
+        {urgent && !roundResult && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 pointer-events-none z-0"
+            style={{
+              background:
+                'radial-gradient(circle at center, transparent 50%, rgba(239,68,68,0.15) 100%)',
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <div className="flex items-center justify-between mb-3 relative z-10">
         <button
           onClick={onBack}
           className="text-sm text-stone-500 hover:text-stone-800 transition flex items-center gap-1"
@@ -335,11 +452,10 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
         </div>
       </div>
 
-      {/* Timer bar */}
-      <div className="h-2 w-full bg-stone-200 rounded-full overflow-hidden mb-4">
+      <div className="h-2 w-full bg-stone-200 rounded-full overflow-hidden mb-4 relative z-10">
         <motion.div
           className={`h-full ${
-            timeLeft <= 4
+            urgent
               ? 'bg-gradient-to-r from-red-500 to-red-400'
               : 'bg-gradient-to-r from-emerald-400 to-cyan-400'
           }`}
@@ -349,9 +465,8 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
         />
       </div>
 
-      {/* Question card */}
       {current && (
-        <div className="relative p-4 sm:p-5 rounded-2xl bg-white border-2 border-emerald-200 shadow-lg mb-4 overflow-hidden">
+        <div className="relative p-4 sm:p-5 rounded-2xl bg-white border-2 border-emerald-200 shadow-lg mb-4 overflow-hidden z-10">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400" />
           <h2 className="font-display text-base sm:text-xl font-bold text-stone-900 leading-snug">
             {current.question}
@@ -359,15 +474,47 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
         </div>
       )}
 
-      {/* Play area */}
       <motion.div
+        ref={playAreaRef}
         key={shake}
         animate={shake ? { x: [0, -8, 8, -6, 6, 0] } : {}}
         transition={{ duration: 0.4 }}
-        className="relative flex-1 min-h-[280px] rounded-2xl bg-gradient-to-br from-emerald-50/60 via-white to-cyan-50/60 border-2 border-emerald-200 overflow-hidden shadow-inner"
+        onMouseMove={(e) => {
+          const rect = playAreaRef.current?.getBoundingClientRect();
+          if (!rect) return;
+          setCrosshair({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+        }}
+        onMouseLeave={() => setCrosshair(null)}
+        className="relative flex-1 min-h-[280px] rounded-2xl bg-gradient-to-br from-emerald-50/60 via-white to-cyan-50/60 border-2 border-emerald-200 overflow-hidden shadow-inner cursor-crosshair z-10"
       >
-        {/* decorative grid */}
         <div className="absolute inset-0 opacity-40 pointer-events-none bg-[radial-gradient(circle_at_20%_20%,rgba(16,185,129,0.15),transparent_50%),radial-gradient(circle_at_80%_80%,rgba(6,182,212,0.15),transparent_50%)]" />
+
+        {/* SVG overlay for bullets + crosshair */}
+        <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
+          {bullets.map((b) => (
+            <line
+              key={b.id}
+              x1={b.x1}
+              y1={b.y1}
+              x2={b.x2}
+              y2={b.y2}
+              stroke="#10b981"
+              strokeWidth="2"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
+          ))}
+          {crosshair && !roundResult && (
+            <g transform={`translate(${crosshair.x}, ${crosshair.y})`}>
+              <circle cx="0" cy="0" r="10" fill="none" stroke="#059669" strokeWidth="1.5" opacity="0.7" />
+              <line x1="-14" y1="0" x2="-5" y2="0" stroke="#059669" strokeWidth="1.5" opacity="0.7" />
+              <line x1="5" y1="0" x2="14" y2="0" stroke="#059669" strokeWidth="1.5" opacity="0.7" />
+              <line x1="0" y1="-14" x2="0" y2="-5" stroke="#059669" strokeWidth="1.5" opacity="0.7" />
+              <line x1="0" y1="5" x2="0" y2="14" stroke="#059669" strokeWidth="1.5" opacity="0.7" />
+              <circle cx="0" cy="0" r="1.5" fill="#059669" />
+            </g>
+          )}
+        </svg>
 
         <AnimatePresence>
           {options.map((opt) => {
@@ -388,7 +535,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
                 disabled={Boolean(roundResult)}
                 whileHover={{ scale: 1.08 }}
                 whileTap={{ scale: 0.92 }}
-                className="absolute px-3 py-2 max-w-[42%] rounded-xl bg-gradient-to-br from-white to-emerald-50 border-2 border-emerald-300 shadow-md hover:border-emerald-500 hover:shadow-xl text-xs sm:text-sm font-semibold text-stone-800 transition-colors"
+                className="absolute px-3 py-2 max-w-[42%] rounded-xl bg-gradient-to-br from-white to-emerald-50 border-2 border-emerald-300 shadow-md hover:border-emerald-500 hover:shadow-xl text-xs sm:text-sm font-semibold text-stone-800 transition-colors cursor-crosshair z-10"
                 style={{ left: `${opt.x}%`, top: `${opt.y}%` }}
               >
                 {opt.text.length > 38 ? opt.text.slice(0, 38) + '…' : opt.text}
@@ -401,7 +548,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="absolute inset-0 flex items-center justify-center bg-white/85 backdrop-blur-sm"
+            className="absolute inset-0 flex items-center justify-center bg-white/85 backdrop-blur-sm z-30"
           >
             <motion.div
               initial={{ scale: 0.8, y: 10 }}
@@ -418,7 +565,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
                     ✅
                   </motion.div>
                   <p className="font-display text-2xl font-bold text-emerald-700 mb-1">
-                    Correct!
+                    Direct hit!
                   </p>
                   {current?.explanation && (
                     <p className="text-xs text-stone-600 max-w-sm">
@@ -440,7 +587,7 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
                 <>
                   <div className="text-5xl mb-2">❌</div>
                   <p className="font-display text-2xl font-bold text-red-700 mb-1">
-                    Wrong one — you lost a life
+                    Missed — you lost a life
                   </p>
                   <p className="text-xs text-stone-600 max-w-sm">
                     Correct answer: {current?.options[current.correct_index]}
@@ -452,8 +599,8 @@ export default function QuizGamePanel({ notebookId, onBack }: Props) {
         )}
       </motion.div>
 
-      <p className="text-[11px] text-stone-400 text-center mt-3">
-        Click the correct answer before the timer runs out.
+      <p className="text-[11px] text-stone-400 text-center mt-3 relative z-10">
+        Aim and click the correct answer before the timer runs out.
       </p>
     </div>
   );

@@ -2,6 +2,9 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { playMatch, playWrong, playWin, playClick } from '@/lib/sfx';
+import { celebrateSmall, celebrateBig } from '@/lib/confetti';
+import { usePersonalBest } from '@/lib/usePersonalBest';
 
 interface Props {
   notebookId: string;
@@ -21,18 +24,34 @@ interface Tile {
   kind: 'term' | 'definition';
   matched: boolean;
   flipped: boolean;
+  justMatched?: boolean;
+  justMissed?: boolean;
 }
 
 const PAIR_COUNT = 6;
 type Phase = 'loading' | 'playing' | 'won' | 'error';
+
+function shuffleTiles(arr: Tile[]): Tile[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+
+  const [bestScore, submitBest] = usePersonalBest('flashcard-match', notebookId);
+  const [isNewBest, setIsNewBest] = useState(false);
 
   const loadCards = useCallback(async () => {
     setPhase('loading');
@@ -40,7 +59,10 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
     setTiles([]);
     setSelectedIds([]);
     setMoves(0);
+    setCombo(0);
+    setBestCombo(0);
     setChecking(false);
+    setIsNewBest(false);
     try {
       const res = await fetch('/api/flashcards', {
         method: 'POST',
@@ -84,11 +106,7 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
           flipped: false,
         });
       });
-      for (let i = built.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [built[i], built[j]] = [built[j], built[i]];
-      }
-      setTiles(built);
+      setTiles(shuffleTiles(built));
       setPhase('playing');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
@@ -106,6 +124,8 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
     if (!tile || tile.matched || tile.flipped) return;
     if (selectedIds.length >= 2) return;
 
+    playClick();
+
     const nextSelected = [...selectedIds, id];
     setTiles((prev) =>
       prev.map((t) => (t.id === id ? { ...t, flipped: true } : t))
@@ -120,23 +140,39 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
       const tb = tiles.find((t) => t.id === b)!;
 
       if (ta.pairId === tb.pairId) {
+        // Match
+        setCombo((c) => {
+          const n = c + 1;
+          setBestCombo((b) => Math.max(b, n));
+          return n;
+        });
+        playMatch();
+        celebrateSmall();
         setTimeout(() => {
           setTiles((prev) =>
             prev.map((t) =>
               t.id === a || t.id === b
-                ? { ...t, matched: true, flipped: true }
+                ? { ...t, matched: true, flipped: true, justMatched: true }
                 : t
             )
           );
           setSelectedIds([]);
           setChecking(false);
-        }, 450);
+        }, 400);
       } else {
+        // Mismatch
+        setCombo(0);
+        playWrong();
+        setTiles((prev) =>
+          prev.map((t) =>
+            t.id === a || t.id === b ? { ...t, justMissed: true } : t
+          )
+        );
         setTimeout(() => {
           setTiles((prev) =>
             prev.map((t) =>
               t.id === a || t.id === b
-                ? { ...t, flipped: false, matched: false }
+                ? { ...t, flipped: false, matched: false, justMissed: false }
                 : t
             )
           );
@@ -150,9 +186,16 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
   useEffect(() => {
     if (phase !== 'playing' || tiles.length === 0) return;
     if (tiles.every((t) => t.matched)) {
-      setPhase('won');
+      const pairs = tiles.length / 2;
+      // Score = pairs*100 - moves*10 + bestCombo*20 (lower moves = higher score)
+      const score = Math.max(0, pairs * 100 - moves * 10 + bestCombo * 20);
+      const newBest = submitBest(score);
+      setIsNewBest(newBest);
+      playWin();
+      celebrateBig();
+      setTimeout(() => setPhase('won'), 600);
     }
-  }, [tiles, phase]);
+  }, [tiles, phase, moves, bestCombo, submitBest]);
 
   if (phase === 'loading') {
     return (
@@ -202,6 +245,7 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
   if (phase === 'won') {
     const pairs = tiles.length / 2;
     const perfect = moves === pairs;
+    const score = Math.max(0, pairs * 100 - moves * 10 + bestCombo * 20);
     return (
       <div className="h-full flex items-center justify-center p-8 bg-gradient-to-br from-violet-50 via-white to-fuchsia-50">
         <motion.div
@@ -220,11 +264,51 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
           <h2 className="font-display text-3xl font-bold text-stone-900 mb-1">
             All matched!
           </h2>
-          <p className="text-sm text-stone-500 mb-6">
+          <p className="text-sm text-stone-500 mb-2">
             {perfect
               ? 'Perfect — every pair in the minimum moves.'
               : `You matched all ${pairs} pairs in ${moves} moves.`}
           </p>
+          {isNewBest && (
+            <motion.p
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.2, type: 'spring' }}
+              className="inline-block px-3 py-1 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white text-xs font-bold mb-4 shadow-md"
+            >
+              🏆 New personal best!
+            </motion.p>
+          )}
+          {!isNewBest && bestScore > 0 && (
+            <p className="text-xs text-stone-400 mb-4">Best: {bestScore}</p>
+          )}
+
+          <div className="grid grid-cols-3 gap-3 mb-6">
+            <div className="p-3 rounded-xl bg-white border border-stone-200 shadow-sm">
+              <p className="text-[10px] uppercase tracking-wide text-stone-400 mb-1">
+                Score
+              </p>
+              <p className="font-display text-2xl font-bold text-violet-600">
+                {score}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-white border border-stone-200 shadow-sm">
+              <p className="text-[10px] uppercase tracking-wide text-stone-400 mb-1">
+                Moves
+              </p>
+              <p className="font-display text-2xl font-bold text-stone-900">
+                {moves}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-white border border-stone-200 shadow-sm">
+              <p className="text-[10px] uppercase tracking-wide text-stone-400 mb-1">
+                Best combo
+              </p>
+              <p className="font-display text-2xl font-bold text-stone-900">
+                🔥 {bestCombo}
+              </p>
+            </div>
+          </div>
 
           <div className="flex gap-2 justify-center">
             <button
@@ -261,6 +345,16 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
           <span className="px-2.5 py-1 rounded-full bg-white border border-stone-200 text-stone-600 text-xs font-semibold">
             {matchedCount}/{pairs} pairs
           </span>
+          {combo > 1 && (
+            <motion.span
+              key={combo}
+              initial={{ scale: 0.7, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="px-2.5 py-1 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white text-xs font-bold shadow-sm"
+            >
+              🔥 {combo} combo
+            </motion.span>
+          )}
           <span className="px-2.5 py-1 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white text-xs font-bold shadow-sm tabular-nums">
             {moves} moves
           </span>
@@ -277,6 +371,14 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
               disabled={tile.matched || checking}
               whileTap={{ scale: 0.95 }}
               whileHover={!tile.matched && !tile.flipped ? { y: -3 } : undefined}
+              animate={
+                tile.justMatched
+                  ? { scale: [1, 1.15, 1] }
+                  : tile.justMissed
+                  ? { x: [0, -6, 6, -4, 4, 0] }
+                  : {}
+              }
+              transition={{ duration: tile.justMatched ? 0.4 : 0.4 }}
               className={`relative aspect-square rounded-xl border-2 transition-all overflow-hidden ${
                 tile.matched
                   ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-green-50 cursor-default shadow-sm'
@@ -310,11 +412,7 @@ export default function FlashcardMatchPanel({ notebookId, onBack }: Props) {
                   <motion.span
                     className="relative text-3xl sm:text-4xl drop-shadow-md"
                     animate={{ rotate: [0, 5, -5, 0] }}
-                    transition={{
-                      duration: 4,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                    }}
+                    transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
                   >
                     ✨
                   </motion.span>

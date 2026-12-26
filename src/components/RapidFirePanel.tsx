@@ -2,6 +2,15 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import {
+  playCorrect,
+  playWrong,
+  playTick,
+  playWin,
+  playLose,
+} from '@/lib/sfx';
+import { celebrateSmall } from '@/lib/confetti';
+import { usePersonalBest } from '@/lib/usePersonalBest';
 
 interface Props {
   notebookId: string;
@@ -22,6 +31,15 @@ type Phase = 'loading' | 'playing' | 'result' | 'error';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 export default function RapidFirePanel({ notebookId, onBack }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -35,6 +53,10 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
   const [error, setError] = useState('');
   const [scorePop, setScorePop] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastTickRef = useRef<number | null>(null);
+
+  const [best, submitBest] = usePersonalBest('rapid-fire', notebookId);
+  const [isNewBest, setIsNewBest] = useState(false);
 
   const loadQuestions = useCallback(async () => {
     setPhase('loading');
@@ -46,6 +68,7 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
     setBestStreak(0);
     setSelected(null);
     setReveal(false);
+    setIsNewBest(false);
     try {
       const res = await fetch('/api/quiz', {
         method: 'POST',
@@ -62,12 +85,14 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
       }
       const data = await res.json();
       const rawQs = data.questions ?? data.quiz?.questions ?? [];
-      const qs: Question[] = rawQs.slice(0, ROUND_COUNT).map((q: any) => ({
-        question: q.question,
-        options: q.options,
-        correct_index: q.correct_index ?? q.correctIndex ?? 0,
-        explanation: q.explanation,
-      }));
+      const qs: Question[] = shuffle(
+        rawQs.slice(0, ROUND_COUNT).map((q: any) => ({
+          question: q.question,
+          options: q.options,
+          correct_index: q.correct_index ?? q.correctIndex ?? 0,
+          explanation: q.explanation,
+        }))
+      );
       if (qs.length === 0) throw new Error('No questions returned');
       setQuestions(qs);
       setTimeLeft(ROUND_TIME);
@@ -88,15 +113,23 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
   useEffect(() => {
     if (phase !== 'playing' || reveal) return;
     if (timerRef.current) clearInterval(timerRef.current);
+    lastTickRef.current = null;
     timerRef.current = setInterval(() => {
       setTimeLeft((t) => {
         if (t <= 1) {
           if (timerRef.current) clearInterval(timerRef.current);
           setReveal(true);
           setStreak(0);
+          playWrong();
           return 0;
         }
-        return t - 1;
+        const next = t - 1;
+        // Tick sound in the last 3 seconds
+        if (next <= 3 && lastTickRef.current !== next) {
+          lastTickRef.current = next;
+          playTick();
+        }
+        return next;
       });
     }, 1000);
     return () => {
@@ -116,21 +149,27 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
     const isCorrect = idx === current.correct_index;
     if (isCorrect) {
       const bonus = Math.round(timeLeft * 2);
-      const gained = 10 + bonus;
-      setScore((s) => s + gained);
+      setScore((s) => s + 10 + bonus);
       setScorePop((p) => p + 1);
       setStreak((s) => {
         const next = s + 1;
         setBestStreak((b) => Math.max(b, next));
         return next;
       });
+      playCorrect();
+      celebrateSmall();
     } else {
       setStreak(0);
+      playWrong();
     }
   };
 
   const next = () => {
     if (currentIdx + 1 >= questions.length) {
+      const newBest = submitBest(score);
+      setIsNewBest(newBest);
+      if (newBest) playWin();
+      else playWin();
       setPhase('result');
       return;
     }
@@ -213,9 +252,22 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
           <h2 className="font-display text-3xl font-bold text-stone-900 mb-1">
             Round complete
           </h2>
-          <p className={`text-sm font-semibold mb-6 ${rating.color}`}>
+          <p className={`text-sm font-semibold mb-2 ${rating.color}`}>
             {rating.emoji} {rating.label}
           </p>
+          {isNewBest && (
+            <motion.p
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.2, type: 'spring' }}
+              className="inline-block px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xs font-bold mb-4 shadow-md"
+            >
+              🏆 New personal best!
+            </motion.p>
+          )}
+          {!isNewBest && best > 0 && (
+            <p className="text-xs text-stone-400 mb-4">Best: {best}</p>
+          )}
 
           <div className="grid grid-cols-3 gap-3 mb-6">
             <motion.div
@@ -278,10 +330,27 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
     );
   }
 
+  const urgent = timeLeft <= 2;
+
   return (
     <div className="h-full flex flex-col p-4 sm:p-6 max-w-2xl mx-auto w-full bg-gradient-to-br from-amber-50/40 via-white to-orange-50/40">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      {/* Urgency vignette */}
+      <AnimatePresence>
+        {urgent && !reveal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 pointer-events-none z-0"
+            style={{
+              background:
+                'radial-gradient(circle at center, transparent 50%, rgba(239,68,68,0.18) 100%)',
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <div className="flex items-center justify-between mb-4 relative z-10">
         <button
           onClick={onBack}
           className="text-sm text-stone-500 hover:text-stone-800 transition flex items-center gap-1"
@@ -317,47 +386,41 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
         </div>
       </div>
 
-      {/* Circular timer + bar */}
-      <div className="flex items-center gap-4 mb-6">
-        <div className="relative w-14 h-14 flex-shrink-0">
+      <div className="flex items-center gap-4 mb-6 relative z-10">
+        <motion.div
+          className="relative w-14 h-14 flex-shrink-0"
+          animate={urgent ? { scale: [1, 1.08, 1] } : {}}
+          transition={{ duration: 0.5, repeat: urgent ? Infinity : 0 }}
+        >
           <svg className="w-full h-full -rotate-90" viewBox="0 0 56 56">
-            <circle
-              cx="28"
-              cy="28"
-              r="24"
-              fill="none"
-              stroke="#e7e5e4"
-              strokeWidth="5"
-            />
+            <circle cx="28" cy="28" r="24" fill="none" stroke="#e7e5e4" strokeWidth="5" />
             <motion.circle
               cx="28"
               cy="28"
               r="24"
               fill="none"
-              stroke={timeLeft <= 2 ? '#ef4444' : '#f59e0b'}
+              stroke={urgent ? '#ef4444' : '#f59e0b'}
               strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray={2 * Math.PI * 24}
-              animate={{
-                strokeDashoffset: 2 * Math.PI * 24 * (1 - timePct / 100),
-              }}
+              animate={{ strokeDashoffset: 2 * Math.PI * 24 * (1 - timePct / 100) }}
               transition={{ duration: 0.3, ease: 'linear' }}
             />
           </svg>
           <div
             className={`absolute inset-0 flex items-center justify-center font-display font-bold text-lg ${
-              timeLeft <= 2 ? 'text-red-600' : 'text-amber-600'
+              urgent ? 'text-red-600' : 'text-amber-600'
             }`}
           >
             {timeLeft}
           </div>
-        </div>
+        </motion.div>
 
         <div className="flex-1">
           <div className="h-2 w-full bg-stone-200 rounded-full overflow-hidden">
             <motion.div
               className={`h-full ${
-                timeLeft <= 2
+                urgent
                   ? 'bg-gradient-to-r from-red-500 to-red-400'
                   : 'bg-gradient-to-r from-amber-400 to-orange-400'
               }`}
@@ -376,8 +439,8 @@ export default function RapidFirePanel({ notebookId, onBack }: Props) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -16, scale: 0.98 }}
           transition={{ duration: 0.25 }}
+          className="relative z-10"
         >
-          {/* Question card */}
           <div className="relative p-5 sm:p-6 rounded-2xl bg-white border-2 border-amber-200 shadow-lg mb-5 overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-orange-400 to-red-400" />
             <h2 className="font-display text-lg sm:text-2xl font-bold text-stone-900 leading-snug">
