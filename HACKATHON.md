@@ -325,9 +325,45 @@ When a notebook has multiple sources, students can choose which ones feed a quiz
 
 **How to test:** Open a notebook with 2+ sources → Quiz / Flashcards / Slideshow tab → setup view → uncheck a source → Generate → the output only references the selected sources.
 
-### 4.11 Features Currently in Development
+### 4.11 Daily Study Streak
 
-- **Daily Study Streak:** Streak counter, freeze tokens, milestone badges, and at-risk notifications.
+**Development date:** December 27, 2026
+
+**Key files added:**
+- `src/lib/streak/db.ts` — Streak queries, freeze logic, milestone detection
+- `src/lib/streak/useStreak.ts` — Client hook for fetching + checking in
+- `src/app/api/streak/route.ts` — `GET` current streak, `POST` check-in
+- `src/components/StreakBadge.tsx` — Flame badge in the dashboard header
+- `src/components/StreakAtRiskBanner.tsx` — Evening reminder banner
+- `src/components/StreakCelebration.tsx` — First-open-of-day celebration overlay
+
+**Key files updated:**
+- `src/components/Dashboard.tsx` — Badge, at-risk banner, milestone toast, celebration trigger
+- `src/app/page.tsx` — (no longer needed — Dashboard owns the check-in)
+
+**What it does:**
+
+A Duolingo-style daily study streak that rewards consistency and brings students back every day. Opening any notebook counts as studying for the day.
+
+**Mechanics:**
+- **🔥 Streak badge** in the dashboard header — current streak + best streak
+- **🧊 Streak freeze** — 1 free freeze per week. If a day is missed, the freeze auto-applies and the streak survives
+- **🎉 Milestones** at 3, 7, 14, 30, 60, and 100 days — confetti + banner + milestone label
+- **⚠️ At-risk banner** — shows after 8 PM if the user has a streak but hasn't studied today
+- **🏆 Celebration overlay** — on first open of the day: fullscreen overlay, flame springs in, confetti burst, "Day N" card, milestone badge if applicable, auto-dismisses after 4s
+
+**Database:**
+```sql
+CREATE TABLE IF NOT EXISTS user_streaks (
+  user_id UUID PRIMARY KEY,
+  current_streak INT NOT NULL DEFAULT 0,
+  longest_streak INT NOT NULL DEFAULT 0,
+  last_check_in DATE,
+  freeze_balance INT NOT NULL DEFAULT 1,
+  freeze_reset_at DATE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 
 ## 5. Technology and AI Tools
@@ -341,6 +377,7 @@ When a notebook has multiple sources, students can choose which ones feed a quiz
 - **Web Audio API:** Synthesized game sound effects (no audio assets).
 - **Web Speech API:** Browser-native speech recognition and synthesis.
 - **Deepseek:** AI-assisted debugging, code review, and development support.
+- **localStorage / sessionStorage:** Client-side persistence for game personal bests and streak celebration flags.
 
 ### 5.2 Development and Infrastructure
 
@@ -357,6 +394,7 @@ When a notebook has multiple sources, students can choose which ones feed a quiz
 - **Web Audio API** — Synthesized game sound effects
 - **Web Speech API** — Browser-native speech recognition and synthesis
 - **PWA** — Manifest + service worker for installability
+- **localStorage / sessionStorage** — Game personal bests + streak celebration flags
 - GitHub Actions
 
 ### 5.3 AI-Assistance Disclosure

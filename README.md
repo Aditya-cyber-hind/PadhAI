@@ -27,6 +27,7 @@ Upload a PDF, import a YouTube video, paste a web article, or write your own not
 - Play quiz-based mini-games built from your material.
 - Speak questions and hear answers read aloud.
 - Run AI-generated code in 46 languages.
+- Keep a daily study streak alive with freeze tokens and milestones.
 - Export your study material into portable formats.
 - Share notebooks through public, read-only links.
 
@@ -54,6 +55,7 @@ Unlike general-purpose AI chatbots, PadhAI focuses on your learning material. It
 | 🗣️ Voice Mode | Speak questions and hear answers read aloud — browser-native Web Speech API. |
 | 🎯 Drag-and-Drop | Drag notebooks between folders (bidirectional, with unfiled drop zone). |
 | 🎨 Source Selection | Choose which sources feed each quiz, flashcard deck, or slideshow. |
+| 🔥 Daily Streak | Duolingo-style streak with freeze tokens, milestones, and celebrations. |
 | 📱 PWA | Installable on desktop and mobile with standalone display. |
 | 📄 Document Intelligence | Process PDFs, scanned documents, websites, and YouTube transcripts. |
 | 🎨 Personalization | Six themes, four reading fonts, and notebook-specific instructions. |
@@ -287,6 +289,17 @@ Installable on desktop and mobile.
 - **Service Worker:** Registered on load, skips `/api/*` caching.
 - **Avatar Proxy:** Google profile avatars proxied through `/api/avatar` to bypass COEP restrictions.
 
+## 19. 🔥 Daily Study Streak
+
+A Duolingo-style habit loop that rewards consistency.
+
+- **🔥 Streak Badge:** Current streak + best streak in the dashboard header.
+- **🧊 Streak Freeze:** 1 free freeze per week — auto-applied if a day is missed.
+- **🎉 Milestones:** Confetti + banner at 3, 7, 14, 30, 60, and 100 days.
+- **⚠️ At-Risk Banner:** Evening reminder if you have a streak but haven't studied today.
+- **🏆 Celebration Overlay:** First open of the day → fullscreen flame animation + confetti + "Day N" card.
+- **Auto Check-In:** Opening any notebook counts as studying for the day.
+
 ---
 
 # 🛠️ Tech Stack
@@ -317,6 +330,7 @@ PadhAI is built using a modern full-stack architecture.
 | PWA | Custom manifest + service worker |
 | Sound Effects | Web Audio API (synthesized, no assets) |
 | Speech | Web Speech API (browser-native) |
+| Client Storage | localStorage / sessionStorage (game bests, streak celebration flags) |
 | Deployment | Vercel |
 | CI | GitHub Actions |
 
@@ -442,6 +456,7 @@ The database schema includes:
 | `reports` | Generated reports |
 | `usage_logs` | Model usage tracking |
 | `suggestion_cache` | Cached AI-suggested sources |
+| `user_streaks` | Daily study streaks, freeze tokens, and check-in history |
 
 **Database migration:** Execute the SQL schema provided in the repository's database setup instructions using the Neon SQL Editor.
 
@@ -514,11 +529,12 @@ Your local PadhAI instance should now be running.
 - [x] 🗣️ Voice-First Study Mode — browser-native speech recognition + synthesis.
 - [x] 🎮 Gamified Learning Suite — Rapid Fire, Flashcard Match, Shoot the Answer.
 - [x] 🎨 Source Selection — filter which sources feed quiz/flashcard/slideshow generation.
+- [x] 🔥 Daily Study Streak — flame badge, freeze tokens, milestones, at-risk banner, celebration overlay.
 
 ## 🚧 In Progress
 
-- [ ] Daily study streak with freeze tokens.
-- [ ] Streak-at-risk notifications.
+- [ ] Extending source selection to Brain Map and Report generation.
+- [ ] Shareable streak card ("I'm on a 7-day streak").
 
 ## 🔮 Planned
 
@@ -537,7 +553,7 @@ Your local PadhAI instance should now be running.
 
 PadhAI is being developed for **Cosmo Hacks 2026** (December 18, 2026 – January 18, 2027).
 
-Ten features were shipped during the hackathon period. See [`HACKATHON.md`](./HACKATHON.md) for the complete submission documentation, including:
+Eleven features were shipped during the hackathon period. See [`HACKATHON.md`](./HACKATHON.md) for the complete submission documentation, including:
 
 - Organizer permission disclosure
 - Baseline tag and commit history
