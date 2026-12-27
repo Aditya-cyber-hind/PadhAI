@@ -217,6 +217,11 @@ function PadhAIInner() {
   }, [user?.id]);
 
   useEffect(() => {
+    if (!activeId) return;
+    fetch('/api/streak', { method: 'POST' }).catch(() => {});
+  }, [activeId]);
+
+  useEffect(() => {
     if (!activeId) {
       setPastedText('');
       return;

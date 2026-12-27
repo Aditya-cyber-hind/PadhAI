@@ -9,6 +9,9 @@ import { cardGrid, cardItem, modalBackdrop, modalDialog } from '@/lib/motion';
 import ConfirmModal from './ConfirmModal';
 import WeakTopicsCard from './WeakTopicsCard';
 import { celebrateSmall } from '@/lib/confetti';
+import StreakBadge from './StreakBadge';
+import StreakAtRiskBanner from './StreakAtRiskBanner';
+import { useStreak } from '@/lib/streak/useStreak';
 
 export interface Notebook {
   id: string;
@@ -212,6 +215,16 @@ export default function Dashboard({
   const searchRef = useRef<HTMLInputElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
+
+  const { streak, justHitMilestone, clearMilestone } = useStreak();
+
+  useEffect(() => {
+    if (!justHitMilestone) return;
+    // Milestone celebration — confetti + toast
+    celebrateSmall();
+    const t = setTimeout(() => clearMilestone(), 4000);
+    return () => clearTimeout(t);
+  }, [justHitMilestone, clearMilestone]);
 
   const firstName = userName.split(' ')[0] || 'there';
   const greeting = getGreeting();
@@ -468,10 +481,42 @@ export default function Dashboard({
           </div>
         </div>
 
+        {streak && streak.current_streak > 0 && (
+          <StreakBadge
+            current={streak.current_streak}
+            best={streak.longest_streak}
+            checkedInToday={streak.checked_in_today}
+          />
+        )}
+        <UserMenu userName={userName} userEmail={userEmail} userImage={userImage} />
+
         <UserMenu userName={userName} userEmail={userEmail} userImage={userImage} />
       </header>
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-10">
+        {streak && streak.current_streak > 0 && (
+          <StreakAtRiskBanner
+            currentStreak={streak.current_streak}
+            checkedInToday={streak.checked_in_today}
+            freezeBalance={streak.freeze_balance}
+          />
+        )}
+
+        {justHitMilestone && (
+          <motion.div
+            initial={{ opacity: 0, y: -10, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="mb-4 p-4 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg text-center"
+          >
+            <p className="font-display text-lg font-bold">
+              🔥 {justHitMilestone}-day streak!
+            </p>
+            <p className="text-sm text-white/80">
+              You've studied {justHitMilestone} days in a row.
+            </p>
+          </motion.div>
+        )}
         {openFolder ? (
           <>
             <motion.section
