@@ -12,6 +12,7 @@ import { celebrateSmall } from '@/lib/confetti';
 import StreakBadge from './StreakBadge';
 import StreakAtRiskBanner from './StreakAtRiskBanner';
 import { useStreak } from '@/lib/streak/useStreak';
+import StreakCelebration from './StreakCelebration';
 
 export interface Notebook {
   id: string;
@@ -216,11 +217,41 @@ export default function Dashboard({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
 
-  const { streak, justHitMilestone, clearMilestone } = useStreak();
+  const { streak, justHitMilestone, clearMilestone, checkIn } = useStreak();
+  const [celebration, setCelebration] = useState<{
+    streak: number;
+    milestone: number | null;
+  } | null>(null);
+
+  // First-open-of-the-day celebration: if we haven't checked in today,
+  // check in and show the celebration once per calendar day.
+  useEffect(() => {
+    if (!streak) return;
+    if (streak.checked_in_today) return;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const seenKey = `padhai:streak-celebrated:${today}`;
+    try {
+      if (sessionStorage.getItem(seenKey)) return;
+    } catch {}
+
+    (async () => {
+      const result = await checkIn();
+      if (!result) return;
+      try {
+        sessionStorage.setItem(seenKey, '1');
+      } catch {}
+      if (result.current_streak > 0) {
+        setCelebration({
+          streak: result.current_streak,
+          milestone: result.milestone ?? null,
+        });
+      }
+    })();
+  }, [streak, checkIn]);
 
   useEffect(() => {
     if (!justHitMilestone) return;
-    // Milestone celebration — confetti + toast
     celebrateSmall();
     const t = setTimeout(() => clearMilestone(), 4000);
     return () => clearTimeout(t);
@@ -488,7 +519,6 @@ export default function Dashboard({
             checkedInToday={streak.checked_in_today}
           />
         )}
-        <UserMenu userName={userName} userEmail={userEmail} userImage={userImage} />
 
         <UserMenu userName={userName} userEmail={userEmail} userImage={userImage} />
       </header>
@@ -517,6 +547,12 @@ export default function Dashboard({
             </p>
           </motion.div>
         )}
+      <StreakCelebration
+        open={celebration !== null}
+        streak={celebration?.streak ?? 0}
+        milestone={celebration?.milestone ?? null}
+        onClose={() => setCelebration(null)}
+      />
         {openFolder ? (
           <>
             <motion.section
