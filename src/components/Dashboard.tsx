@@ -512,11 +512,13 @@ export default function Dashboard({
           </div>
         </div>
 
-        {streak && streak.current_streak > 0 && (
+        {streak && (
           <StreakBadge
             current={streak.current_streak}
             best={streak.longest_streak}
             checkedInToday={streak.checked_in_today}
+            freezeBalance={streak.freeze_balance}
+            lastCheckIn={streak.last_check_in}
           />
         )}
 
@@ -642,6 +644,11 @@ export default function Dashboard({
             </p>
             <h1 className="font-display text-2xl sm:text-4xl md:text-5xl font-bold text-stone-900 mb-2 sm:mb-3 leading-tight">
               {greeting}, {firstName} 👋
+              {streak && streak.current_streak > 0 && (
+                <span className="inline-flex items-center align-middle ml-3 px-3 py-1 rounded-full bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs sm:text-sm font-semibold shadow-sm">
+                  🔥 {streak.current_streak} day{streak.current_streak === 1 ? '' : 's'}
+                </span>
+              )}
             </h1>
             <p className="text-sm sm:text-base text-stone-600">
               {isRootEmpty

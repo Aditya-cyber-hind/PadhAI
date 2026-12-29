@@ -1,4 +1,3 @@
-// src/components/StreakAtRiskBanner.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,10 +10,6 @@ interface StreakAtRiskBannerProps {
   onDismiss?: () => void;
 }
 
-/**
- * Shows in the evening (after 8 PM local time) if the user has a streak
- * but hasn't studied today. Dismissable per-session.
- */
 export default function StreakAtRiskBanner({
   currentStreak,
   checkedInToday,
@@ -35,44 +30,72 @@ export default function StreakAtRiskBanner({
   }, []);
 
   const shouldShow =
-    isEvening &&
-    currentStreak > 0 &&
-    !checkedInToday &&
-    !dismissed;
+    isEvening && currentStreak > 0 && !checkedInToday && !dismissed;
 
   return (
     <AnimatePresence>
       {shouldShow && (
         <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          className="mb-4 p-3 sm:p-4 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 relative overflow-hidden"
+          initial={{ opacity: 0, y: -8, height: 0 }}
+          animate={{ opacity: 1, y: 0, height: 'auto' }}
+          exit={{ opacity: 0, y: -8, height: 0 }}
+          transition={{ duration: 0.25 }}
+          className="mb-4 relative overflow-hidden rounded-2xl border border-amber-200/70 bg-gradient-to-r from-amber-50 via-orange-50 to-red-50"
         >
-          <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-amber-200/40 blur-2xl pointer-events-none" />
-          <div className="relative flex items-start gap-3">
-            <div className="text-2xl flex-shrink-0">🔥</div>
+          {/* Left accent bar */}
+          <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-orange-500 to-red-500" />
+
+          {/* Glow */}
+          <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-orange-200/40 blur-3xl pointer-events-none" />
+
+          <div className="relative pl-5 pr-3 py-3.5 flex items-center gap-3">
+            {/* Flame with pulse ring */}
+            <div className="relative flex-shrink-0">
+              <motion.div
+                animate={{ scale: [1, 1.15, 1] }}
+                transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+                className="text-2xl leading-none"
+              >
+                🔥
+              </motion.div>
+              <span className="absolute -inset-1 rounded-full border-2 border-orange-400/40 animate-ping" />
+            </div>
+
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-stone-900 text-sm sm:text-base">
-                Your {currentStreak}-day streak is at risk
-              </p>
-              <p className="text-xs sm:text-sm text-stone-600 mt-0.5">
+              <div className="flex items-center gap-2 mb-0.5">
+                <p className="font-display font-bold text-stone-900 text-sm sm:text-base truncate">
+                  {currentStreak}-day streak at risk
+                </p>
+                {freezeBalance > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/80 border border-amber-200 text-amber-800 flex-shrink-0">
+                    🧊 {freezeBalance}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-stone-600 leading-snug">
                 {freezeBalance > 0
-                  ? `You have ${freezeBalance} freeze${
-                      freezeBalance === 1 ? '' : 's'
-                    } — but studying today keeps it going without spending one.`
+                  ? 'A freeze would save it — but studying today keeps your streak intact for free.'
                   : 'Study something today to keep it alive.'}
               </p>
             </div>
+
             <button
               onClick={() => {
                 setDismissed(true);
                 onDismiss?.();
               }}
-              className="text-stone-400 hover:text-stone-700 p-1 flex-shrink-0 transition"
+              className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-700 hover:bg-white/60 transition"
               aria-label="Dismiss"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              >
                 <path d="M18 6L6 18M6 6l12 12" />
               </svg>
             </button>
