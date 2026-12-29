@@ -1,5 +1,5 @@
 import { generateText } from 'ai';
-import { groq, PADHAI_FALLBACK_MODEL } from '@/lib/groq';
+import { groq, PADHAI_FALLBACK_MODEL } from '@/lib/llm';
 
 /**
  * Ask the LLM for a single emoji that represents the notebook content.
@@ -28,6 +28,10 @@ Rules:
 
 Reply with the emoji now:`,
       temperature: 0.7,
+      maxOutputTokens: 200,
+      providerOptions: {
+        groq: { reasoning_format: 'parsed' },
+      },
     });
 
     const emoji = extractFirstEmoji(text);

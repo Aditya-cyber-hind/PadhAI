@@ -43,21 +43,52 @@ function buildTemplatePrompt(notebookName: string): string {
   return `abstract soft geometric shapes inspired by ${safeName}, warm amber and stone tones, minimal composition, no text no words no letters`;
 }
 
+function isJsonValidateError(err: any): boolean {
+  const msg = String(err?.message ?? '');
+  const code = String(err?.code ?? err?.data?.error?.code ?? '');
+  return (
+    code === 'json_validate_failed' ||
+    msg.includes('json_validate_failed') ||
+    msg.includes('Failed to validate JSON')
+  );
+}
+
 export async function generateCoverPrompt(
   notebookName: string
 ): Promise<string> {
-  try {
-    const result = await generateText({
+  const callModel = () =>
+    generateText({
       model: groq(PADHAI_FALLBACK_MODEL),
       system: SYSTEM_PROMPT,
       prompt: `Notebook name: "${notebookName}"\n\nReply with the visual prompt in plain text, nothing else:`,
       maxRetries: 0,
-      maxOutputTokens: 500,
+      maxOutputTokens: 2048,
       temperature: 0.8,
       providerOptions: {
-        groq: { reasoning_effort: 'low' },
+        groq: {
+          reasoning_effort: 'low',
+          reasoning_format: 'parsed',
+        },
       },
     });
+
+  try {
+    let result: any;
+    let attempt = 0;
+    while (attempt < 2) {
+      try {
+        result = await callModel();
+        break;
+      } catch (err: any) {
+        if (attempt === 0 && isJsonValidateError(err)) {
+          console.warn('[covers] json_validate_failed — retrying once');
+          attempt++;
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
+        }
+        throw err;
+      }
+    }
 
     let text = (result.text || '').trim();
     text = text.replace(/^["'`]+|["'`]+$/g, '').trim();
