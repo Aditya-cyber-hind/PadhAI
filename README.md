@@ -293,12 +293,14 @@ Installable on desktop and mobile.
 
 A Duolingo-style habit loop that rewards consistency.
 
-- **🔥 Streak Badge:** Current streak + best streak in the dashboard header.
+- **🔥 Streak Badge:** Current streak + best streak in the dashboard header — clickable to open a calendar popover.
+- **📅 7-Day Strip:** Visual calendar showing which of the last 7 days you studied.
 - **🧊 Streak Freeze:** 1 free freeze per week — auto-applied if a day is missed.
-- **🎉 Milestones:** Confetti + banner at 3, 7, 14, 30, 60, and 100 days.
-- **⚠️ At-Risk Banner:** Evening reminder if you have a streak but haven't studied today.
+- **🎉 Milestones:** Confetti + banner at 3, 7, 14, 30, 60, and 100 days, with a "next milestone" countdown.
+- **⚠️ At-Risk Banner:** Evening reminder with pulsing flame + freeze chip if you have a streak but haven't studied today.
 - **🏆 Celebration Overlay:** First open of the day → fullscreen flame animation + confetti + "Day N" card.
 - **Auto Check-In:** Opening any notebook counts as studying for the day.
+- **Inline Greeting Streak:** The dashboard greeting shows "🔥 3 days" next to your name.
 
 ---
 

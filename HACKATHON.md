@@ -346,11 +346,15 @@ When a notebook has multiple sources, students can choose which ones feed a quiz
 A Duolingo-style daily study streak that rewards consistency and brings students back every day. Opening any notebook counts as studying for the day.
 
 **Mechanics:**
-- **🔥 Streak badge** in the dashboard header — current streak + best streak
+- **🔥 Streak badge** in the dashboard header — current streak + best streak. Clickable to open a **calendar popover** with:
+  - **7-day strip** — which of the last 7 days you studied
+  - Current streak, best streak, freeze balance
+  - **Next milestone countdown** ("3 more days to 7-day milestone")
 - **🧊 Streak freeze** — 1 free freeze per week. If a day is missed, the freeze auto-applies and the streak survives
 - **🎉 Milestones** at 3, 7, 14, 30, 60, and 100 days — confetti + banner + milestone label
-- **⚠️ At-risk banner** — shows after 8 PM if the user has a streak but hasn't studied today
+- **⚠️ At-risk banner** — shows after 8 PM if the user has a streak but hasn't studied today. Left accent bar, pulsing flame with ping ring, freeze chip, dismiss button
 - **🏆 Celebration overlay** — on first open of the day: fullscreen overlay, flame springs in, confetti burst, "Day N" card, milestone badge if applicable, auto-dismisses after 4s
+- **Inline greeting streak** — the dashboard greeting shows "🔥 3 days" next to the user's name
 
 **Database:**
 ```sql
