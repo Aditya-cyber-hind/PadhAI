@@ -61,14 +61,16 @@ export async function getOrCreateStreak(userId: string): Promise<StreakRow> {
     INSERT INTO user_streaks (user_id)
     VALUES (${userId})
     ON CONFLICT (user_id) DO NOTHING
-    RETURNING user_id, current_streak, longest_streak, last_check_in,
-              freeze_balance, freeze_reset_at
+    RETURNING user_id, current_streak, longest_streak,
+              last_check_in::text AS last_check_in,
+              freeze_balance, freeze_reset_at::text AS freeze_reset_at
   `;
   if (rows.length > 0) return rows[0] as StreakRow;
 
   const existing = await sql`
-    SELECT user_id, current_streak, longest_streak, last_check_in,
-           freeze_balance, freeze_reset_at
+    SELECT user_id, current_streak, longest_streak,
+           last_check_in::text AS last_check_in,
+           freeze_balance, freeze_reset_at::text AS freeze_reset_at
     FROM user_streaks
     WHERE user_id = ${userId}
   `;
@@ -167,13 +169,17 @@ export async function checkIn(userId: string): Promise<StreakInfo> {
         longest_streak = ${newLongest},
         last_check_in = ${today},
         freeze_balance = ${newFreezeBalance},
-        freeze_reset_at = ${lastReset && daysBetween(lastReset, today) < 7 ? lastReset : today},
+        freeze_reset_at = ${
+          lastReset && daysBetween(lastReset, today) < 7 ? lastReset : today
+        },
         updated_at = NOW()
     WHERE user_id = ${userId}
   `;
 
   console.log(
-    `[streak] check-in user=${userId} streak=${newStreak} milestone=${milestone ?? 'none'} freeze_used=${freezeUsed}`
+    `[streak] check-in user=${userId} streak=${newStreak} milestone=${
+      milestone ?? 'none'
+    } freeze_used=${freezeUsed}`
   );
 
   return {
